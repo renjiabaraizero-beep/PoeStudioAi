@@ -3,14 +3,14 @@ import {
     ElCard,
     ElAvatar
 } from 'element-plus'
-import type { DefineComponent } from 'vue';
+import type { Component } from 'vue';
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const props = defineProps<{
     label: string;
     color: string;
     content: any;
-    icon: DefineComponent<any>;
+    icon: Component;
 }>()
 
 </script>
