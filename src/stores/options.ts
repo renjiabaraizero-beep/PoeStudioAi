@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { useColorMode, useLocalStorage, type BasicColorSchema } from '@vueuse/core'
-import { ref, computed } from 'vue';
+import { ref, computed, unref } from 'vue';
 import { BASE_URL_STABLE } from "@/constants";
 
 type IToggle = "Enabled" | "Disabled";
@@ -25,7 +25,7 @@ export const useOptionsStore = defineStore("options", () => {
     // A janky way to fix using color modes
     (options.value as any).colorMode = useColorMode<BasicColorSchema>({
         emitAuto: true,
-        initialValue: options.value.colorMode
+        initialValue: unref(options.value.colorMode)
     }) as any
 
     const apiKey = useLocalStorage("apikey", "0000000000");
