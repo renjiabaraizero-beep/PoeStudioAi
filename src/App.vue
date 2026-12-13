@@ -47,7 +47,7 @@ watch(
             :class="isMobile ? 'mobile-menu' : 'menu'"
             ref="menuRef"
         >
-            <el-menu-item class="remove-item-styling center-vertical" v-if="!isMobile">
+            <el-menu-item index="brand" class="remove-item-styling center-vertical" v-if="!isMobile">
                 <template #title>
                     <div style="font-size: 20px; font-weight: 700; letter-spacing: 0.04em;">POE STUDIO AI</div>
                 </template>
