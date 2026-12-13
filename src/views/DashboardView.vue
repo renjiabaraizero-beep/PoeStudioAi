@@ -102,7 +102,7 @@ const signedIn = computed(() => optionsStore.apiKey != '0000000000' && optionsSt
                         <template #header>
                             <strong>Leaderboard</strong>
                         </template>
-                        <el-table style="height: 100%" :data="dashStore.leaderboard" @sort-change="sortChange" :default-sort="{ prop: 'kudos', order: 'descending' }" stripe :size="breakLabelsMore ? 'small' : 'medium' " class="leaderboard">
+                        <el-table style="height: 100%" :data="dashStore.leaderboard" @sort-change="sortChange" :default-sort="{ prop: 'kudos', order: 'descending' }" stripe :size="breakLabelsMore ? 'small' : 'default' " class="leaderboard">
                             <el-table-column prop="id" label="#" />
                             <el-table-column prop="name" label="User" width="170" />
                             <el-table-column prop="kudos" sortable="custom" label="Kudos" />
