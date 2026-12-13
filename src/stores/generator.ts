@@ -938,7 +938,7 @@ export const useGeneratorStore = defineStore("generator", () => {
         const canvasStore = useCanvasStore();
         generatorType.value = "Img2Img";
         img2img.value.sourceImage = sourceimg;
-        canvasStore.drawing = false;
+        canvasStore.imageProps.drawing = false;
         outputs.value = [];
         router.push("/");
         fabric.Image.fromURL(sourceimg, canvasStore.newImage);
