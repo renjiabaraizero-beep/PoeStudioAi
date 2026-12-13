@@ -1,5 +1,5 @@
 {
-  "name": "stable-viewer",
+  "name": "poe-studio-ai",
   "version": "0.0.0",
   "scripts": {
     "dev": "vite",
