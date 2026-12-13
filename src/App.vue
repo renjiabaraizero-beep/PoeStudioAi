@@ -49,7 +49,7 @@ watch(
         >
             <el-menu-item class="remove-item-styling center-vertical" v-if="!isMobile">
                 <template #title>
-                    <div style="font-size: 20px;">Stable Horde</div>
+                    <div style="font-size: 20px; font-weight: 700; letter-spacing: 0.04em;">POE STUDIO AI</div>
                 </template>
             </el-menu-item>
             <MainMenuItem :isMobile="isMobile" index="/dashboard">
