@@ -44,5 +44,8 @@
     "vite": "^6.4.1",
     "vite-plugin-compression": "^0.5.1",
     "vue-tsc": "^2.2.12"
+  },
+  "engines": {
+    "node": ">=20.19.0"
   }
 }
