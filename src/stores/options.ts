@@ -23,7 +23,7 @@ export const useOptionsStore = defineStore("options", () => {
     const useWorker = ref("None");
 
     // A janky way to fix using color modes
-    options.value.colorMode = useColorMode<BasicColorSchema>({
+    (options.value as any).colorMode = useColorMode<BasicColorSchema>({
         emitAuto: true,
         initialValue: options.value.colorMode
     }) as any
