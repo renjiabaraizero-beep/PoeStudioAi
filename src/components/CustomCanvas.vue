@@ -25,7 +25,7 @@ async function handleChange(uploadFile: UploadFile) {
     }
     const base64File = await convertToBase64(uploadFile.raw as UploadRawFile) as string;
     store.currentImageProps.sourceImage = base64File;
-    canvasStore.drawing = false;
+    canvasStore.imageProps.drawing = false;
     fabric.Image.fromURL(base64File, canvasStore.newImage);
 }
 
