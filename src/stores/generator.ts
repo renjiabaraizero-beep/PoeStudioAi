@@ -201,7 +201,7 @@ export const useGeneratorStore = defineStore("generator", () => {
             }
             return !el.value.includes("inpainting") && el.value !== "pix2pix" && el.value !== "Stable Diffusion 2 Depth";
         });
-        if (!filtered.find(el => el.value === selectedModel.value)) {
+        if (filtered.length > 0 && !filtered.find(el => el.value === selectedModel.value)) {
             selectedModel.value = filtered[0].value;
         }
         if (multiSelect.value.model.enabled) {
@@ -1015,17 +1015,26 @@ export const useGeneratorStore = defineStore("generator", () => {
      */
     async function fetchNewID(parameters: GenerationInputStable) {
         const optionsStore = useOptionsStore();
-        const response: Response = await fetch(`${optionsStore.baseURL}/api/v2/generate/async`, {
-            method: "POST",
-            headers: {
-                'Content-Type': 'application/json',
-                'apikey': optionsStore.apiKey,
-            },
-            body: JSON.stringify(parameters)
-        })
-        const resJSON: RequestAsync = await response.json();
-        if (!validateResponse(response, resJSON, 202, "Failed to fetch ID", onInvalidResponse)) return false;
-        return resJSON;
+        try {
+            const response: Response = await fetch(`${optionsStore.baseURL}/api/v2/generate/async`, {
+                method: "POST",
+                headers: {
+                    'Content-Type': 'application/json',
+                    'apikey': optionsStore.apiKey,
+                },
+                body: JSON.stringify(parameters)
+            });
+            const resJSON: RequestAsync = await response.json();
+            if (!validateResponse(response, resJSON, 202, "Failed to fetch ID", onInvalidResponse)) return false;
+            if (!resJSON.id) {
+                onInvalidResponse("Failed to fetch ID: Stable Horde returned no job ID.");
+                return false;
+            }
+            return resJSON;
+        } catch (error) {
+            onInvalidResponse(`Failed to submit generation: ${error instanceof Error ? error.message : String(error)}`);
+            return false;
+        }
     }
 
     /**
@@ -1033,11 +1042,16 @@ export const useGeneratorStore = defineStore("generator", () => {
      * */ 
     async function checkImage(imageID: string) {
         const optionsStore = useOptionsStore();
-        const response = await fetch(`${optionsStore.baseURL}/api/v2/generate/check/`+imageID);
-        const resJSON: RequestStatusCheck = await response.json();
-        if (cancelled.value) return { wait_time: 0, done: false };
-        if (!validateResponse(response, resJSON, 200, "Failed to check image status", onInvalidResponse)) return false;
-        return resJSON;
+        try {
+            const response = await fetch(`${optionsStore.baseURL}/api/v2/generate/check/`+imageID);
+            const resJSON: RequestStatusCheck = await response.json();
+            if (cancelled.value) return { wait_time: 0, done: false };
+            if (!validateResponse(response, resJSON, 200, "Failed to check image status", onInvalidResponse)) return false;
+            return resJSON;
+        } catch (error) {
+            onInvalidResponse(`Failed to check image status: ${error instanceof Error ? error.message : String(error)}`);
+            return false;
+        }
     }
 
     /**
@@ -1045,13 +1059,18 @@ export const useGeneratorStore = defineStore("generator", () => {
      * */ 
     async function cancelImage(imageID: string) {
         const optionsStore = useOptionsStore();
-        const response = await fetch(`${optionsStore.baseURL}/api/v2/generate/status/`+imageID, {
-            method: 'DELETE',
-        });
-        const resJSON = await response.json();
-        if (!validateResponse(response, resJSON, 200, "Failed to cancel image", onInvalidResponse)) return false;
-        const generations: GenerationStable[] = resJSON.generations;
-        return generations;
+        try {
+            const response = await fetch(`${optionsStore.baseURL}/api/v2/generate/status/`+imageID, {
+                method: 'DELETE',
+            });
+            const resJSON = await response.json();
+            if (!validateResponse(response, resJSON, 200, "Failed to cancel image", onInvalidResponse)) return false;
+            const generations: GenerationStable[] = resJSON.generations || [];
+            return generations;
+        } catch (error) {
+            onInvalidResponse(`Failed to cancel image: ${error instanceof Error ? error.message : String(error)}`);
+            return false;
+        }
     }
 
     /**
@@ -1059,11 +1078,16 @@ export const useGeneratorStore = defineStore("generator", () => {
      * */ 
     async function getImageStatus(imageID: string) {
         const optionsStore = useOptionsStore();
-        const response = await fetch(`${optionsStore.baseURL}/api/v2/generate/status/`+imageID);
-        const resJSON = await response.json();
-        if (!validateResponse(response, resJSON, 200, "Failed to check image status", onInvalidResponse)) return false;
-        const generations: GenerationStable[] = resJSON.generations;
-        return generations;
+        try {
+            const response = await fetch(`${optionsStore.baseURL}/api/v2/generate/status/`+imageID);
+            const resJSON = await response.json();
+            if (!validateResponse(response, resJSON, 200, "Failed to check image status", onInvalidResponse)) return false;
+            const generations: GenerationStable[] = resJSON.generations || [];
+            return generations;
+        } catch (error) {
+            onInvalidResponse(`Failed to retrieve generated image: ${error instanceof Error ? error.message : String(error)}`);
+            return false;
+        }
     }
 
     function onInvalidResponse(msg: string) {
@@ -1080,6 +1104,7 @@ export const useGeneratorStore = defineStore("generator", () => {
      * */ 
     async function updateAvailableModels() {
         const optionsStore = useOptionsStore();
+        try {
         const response = await fetch(`${optionsStore.baseURL}/api/v2/status/models`);
         const resJSON: ActiveModel[] = await response.json();
         if (!validateResponse(response, resJSON, 200, "Failed to get available models")) return;
@@ -1118,6 +1143,9 @@ export const useGeneratorStore = defineStore("generator", () => {
             };
         });
         modelsData.value = newStuff;
+        } catch (error) {
+            useUIStore().raiseWarning(`Could not refresh available models: ${error instanceof Error ? error.message : String(error)}`, true);
+        }
     }
 
     async function updateStyles() {
