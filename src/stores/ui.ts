@@ -67,10 +67,12 @@ export const useUIStore = defineStore("ui", () => {
      * Updates the wait time progress bar
      */
     function updateProgress(checkData: RequestStatusCheck, secondsElapsed: number) {
-        const { wait_time } = checkData;
-        const percentage = 100 * (1 - (wait_time as number) / ((wait_time as number) + secondsElapsed));
-        progress.value   = Math.round(percentage * 100) / 100;
-        console.log(`${progress.value.toFixed(2)}%`);
+        const waitTime = Math.max(0, Number(checkData.wait_time) || 0);
+        const elapsed = Math.max(0, Number(secondsElapsed) || 0);
+        const percentage = waitTime === 0
+            ? (elapsed > 0 ? 100 : 0)
+            : 100 * elapsed / (waitTime + elapsed);
+        progress.value = Math.min(100, Math.max(0, Math.round(percentage * 100) / 100));
     }
 
     async function openModalToRight() {
