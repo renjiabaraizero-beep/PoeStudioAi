@@ -265,6 +265,9 @@ export const useGeneratorStore = defineStore("generator", () => {
     }
 
     function getQueueStatus() {
+        if (queue.value.length === 0) {
+            return { queue_position: 0, wait_time: 0, faulted: false } as RequestStatusCheck;
+        }
         const mergedWaitData: RequestStatusCheck = mergeObjects(queue.value.map(el => el.waitData || {}));
         mergedWaitData.queue_position = Math.round((mergedWaitData?.queue_position || 0) / queue.value.length);
         mergedWaitData.faulted = !queue.value.every(el => !el.waitData?.faulted)
@@ -616,25 +619,28 @@ export const useGeneratorStore = defineStore("generator", () => {
         const store = useOutputStore();
         const optionsStore = useOptionsStore();
 
-        console.log(finalImages)
+        if (finalImages.length === 0) {
+            throw new Error("Stable Horde marked the job complete but returned no images.");
+        }
         const finalParams: ImageData[] = await Promise.all(
             finalImages.map(async (image) => {
                 let { img } = image;
+                let imageMime = "image/webp";
                 if (!img) throw new Error("Stable Horde returned an empty image result.");
                 if (image.r2) {
                     const res = await fetch(`${img}`);
                     if (!res.ok) throw new Error(`Image download returned HTTP ${res.status}`);
                     const blob = await res.blob();
+                    imageMime = blob.type || imageMime;
                     const base64 = await convertToBase64(blob) as string;
                     img = base64.split(",")[1];
-                    gatheredImages.value++;
                 }
                 const { params } = image;
                 return {
                     // The database automatically increments IDs for us
                     id: -1,
                     jobId: image.jobId,
-                    image: `data:image/webp;base64,${img}`,
+                    image: `data:${imageMime};base64,${img}`,
                     hordeImageId: image.id,
                     sharedExternally: optionsStore.shareWithLaion === "Enabled" || optionsStore.apiKey === '0000000000',
                     prompt: image.prompt,
@@ -660,6 +666,7 @@ export const useGeneratorStore = defineStore("generator", () => {
         )
 
         const newOutputs = await store.pushOutputs(finalParams) as ImageData[];
+        gatheredImages.value += newOutputs.length;
 
         // The index should the same for each of these outputs
         const index = finalImages[0].index;
@@ -1018,8 +1025,12 @@ export const useGeneratorStore = defineStore("generator", () => {
     }
 
     function addDreamboothTrigger(trigger?: string) {
-        if (!selectedModelData.value?.trigger) return;
-        prompt.value += ", " + trigger || selectedModelData.value.trigger[0];
+        const defaultTrigger = selectedModelData.value?.trigger?.[0];
+        const selectedTrigger = trigger || defaultTrigger;
+        if (!selectedTrigger) return;
+        prompt.value = prompt.value.trim()
+            ? `${prompt.value.trim()}, ${selectedTrigger}`
+            : selectedTrigger;
     }
 
     /**
@@ -1161,8 +1172,16 @@ export const useGeneratorStore = defineStore("generator", () => {
     }
 
     async function updateStyles() {
-        const response = await fetch(`https://raw.githubusercontent.com/db0/Stable-Horde-Styles/main/styles.json`);
-        styles.value = await response.json();
+        try {
+            const response = await fetch("https://raw.githubusercontent.com/db0/Stable-Horde-Styles/main/styles.json");
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+            if (data && typeof data === "object" && !Array.isArray(data)) {
+                styles.value = data;
+            }
+        } catch (error) {
+            console.warn("Prompt styles refresh failed; keeping the last saved styles.", error);
+        }
     }
 
     function pushToNegativeLibrary(prompt: string) {
