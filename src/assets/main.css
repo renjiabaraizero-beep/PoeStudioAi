@@ -360,3 +360,54 @@ body {
         color: #a78bfa;
     }
 }
+
+
+.prompt-panel {
+    padding: 18px;
+    margin-bottom: 14px;
+    border: 1px solid var(--el-border-color);
+    border-radius: 16px;
+    background:
+        linear-gradient(145deg, rgba(139, 92, 246, 0.09), transparent 62%),
+        var(--el-bg-color-overlay);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08);
+}
+
+.prompt-panel-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 12px;
+}
+
+.prompt-panel-title {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+}
+
+.prompt-panel-caption {
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.prompt-panel .el-form-item {
+    margin-bottom: 0;
+}
+
+.prompt-panel .el-textarea__inner {
+    min-height: 104px !important;
+    padding: 12px 14px;
+    line-height: 1.6;
+}
+
+@media (max-width: 768px) {
+    .prompt-panel {
+        padding: 14px;
+        margin-bottom: 10px;
+    }
+    .prompt-panel .el-textarea__inner {
+        min-height: 116px !important;
+    }
+}
