@@ -120,3 +120,204 @@ html.light .menu-container {
 *::-webkit-scrollbar-thumb:hover {
     background-color: rgba(163, 166, 173, 0.5);
 }
+
+/* POE STUDIO AI interface refinement */
+:root {
+    --poe-accent: #8b5cf6;
+    --poe-accent-strong: #7c3aed;
+    --poe-panel-radius: 16px;
+}
+
+html, body {
+    min-width: 320px;
+    min-height: 100%;
+}
+
+body {
+    height: auto;
+    min-height: 100vh;
+    margin: 0;
+    background:
+        radial-gradient(ellipse at 12% 0%, rgba(124, 58, 237, 0.13), transparent 38%),
+        radial-gradient(ellipse at 92% 12%, rgba(14, 165, 233, 0.08), transparent 32%),
+        var(--el-bg-color);
+}
+
+#app {
+    width: min(100%, 1480px);
+    min-height: 100vh;
+    height: auto;
+    padding: 0 22px;
+    box-sizing: border-box;
+}
+
+.menu-container {
+    padding: 0 22px;
+    border-bottom: 1px solid var(--el-border-color);
+    background: color-mix(in srgb, var(--el-bg-color) 84%, transparent);
+    backdrop-filter: blur(18px);
+}
+
+.menu {
+    width: 100%;
+    min-height: 66px;
+    align-items: center;
+}
+
+.menu .el-menu-item {
+    height: 66px;
+    border-bottom-width: 2px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.menu .el-menu-item.is-active {
+    color: var(--poe-accent) !important;
+}
+
+.el-card {
+    border-radius: var(--poe-panel-radius);
+    border-color: var(--el-border-color);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.10);
+}
+
+.el-button {
+    border-radius: 10px;
+    font-weight: 600;
+}
+
+.el-button--primary {
+    --el-button-bg-color: var(--poe-accent);
+    --el-button-border-color: var(--poe-accent);
+    --el-button-hover-bg-color: var(--poe-accent-strong);
+    --el-button-hover-border-color: var(--poe-accent-strong);
+}
+
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper {
+    border-radius: 10px;
+}
+
+.el-collapse {
+    border-top: 0;
+    border-bottom: 0;
+}
+
+.el-collapse-item {
+    border: 1px solid var(--el-border-color);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 12px;
+}
+
+.el-collapse-item__header {
+    padding: 0 16px;
+    font-weight: 700;
+    background: var(--el-bg-color-overlay);
+}
+
+.el-collapse-item__wrap {
+    border-top: 1px solid var(--el-border-color);
+}
+
+.el-collapse-item__content {
+    padding: 16px;
+}
+
+.view {
+    padding-top: 4px;
+}
+
+.form {
+    padding-left: 18px;
+}
+
+.container {
+    min-height: calc(100vh - 112px);
+    height: auto;
+    grid-template-columns: minmax(320px, 430px) minmax(0, 1fr);
+    grid-template-rows: 54px minmax(460px, calc(100vh - 190px));
+    gap: 16px;
+}
+
+.sidebar {
+    max-width: 100%;
+    min-width: 0;
+}
+
+.generated-image {
+    min-height: 460px;
+    border-radius: 18px;
+    overflow: hidden;
+    background:
+        linear-gradient(135deg, rgba(139, 92, 246, 0.06), transparent 50%),
+        var(--el-bg-color-overlay);
+}
+
+.generate-cancel-btn {
+    min-height: 44px;
+}
+
+.generator-types {
+    border-right: 1px solid var(--el-border-color);
+}
+
+@media (max-width: 1280px) {
+    #app {
+        padding: 0 16px;
+    }
+    .container {
+        min-height: 0;
+        height: auto;
+        grid-template-rows: minmax(360px, 48vh) auto minmax(420px, auto);
+        gap: 12px;
+    }
+    .generated-image {
+        min-height: 360px;
+        width: 100%;
+    }
+    .form {
+        padding-left: 0;
+        margin-left: 0;
+    }
+}
+
+@media (max-width: 768px) {
+    #app {
+        padding: 0 12px 68px;
+    }
+    .menu-container {
+        display: none;
+    }
+    .mobile-menu {
+        border-top: 1px solid var(--el-border-color);
+        box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.14);
+        backdrop-filter: blur(18px);
+        background: color-mix(in srgb, var(--el-bg-color) 90%, transparent) !important;
+        padding-bottom: env(safe-area-inset-bottom);
+        height: calc(58px + env(safe-area-inset-bottom));
+    }
+    .mobile-menu > * {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+        justify-content: center;
+    }
+    .container {
+        grid-template-rows: minmax(300px, 42vh) auto minmax(420px, auto);
+        gap: 10px;
+    }
+    .generated-image {
+        min-height: 300px;
+    }
+    .el-collapse-item__content {
+        padding: 12px;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .el-button, .el-card, .el-menu-item {
+        transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+    }
+}
