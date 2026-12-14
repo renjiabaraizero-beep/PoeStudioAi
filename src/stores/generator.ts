@@ -392,7 +392,7 @@ export const useGeneratorStore = defineStore("generator", () => {
      * Generates images on the Horde; returns a list of image(s)
      * */ 
     async function generateImage(type: typeof generatorType["value"]) {
-        if (!validGeneratorTypes.includes(type)) return [];
+        if (generating.value || !validGeneratorTypes.includes(type)) return [];
 
         if (prompt.value === "") return generationFailed("Failed to generate: No prompt submitted.");
         for (const multi of Object.values(multiSelect.value)) {
@@ -587,7 +587,13 @@ export const useGeneratorStore = defineStore("generator", () => {
                     continue;
                 }
                 if (finalImages.length === 0) continue;
-                await processImages(finalImages.map(image => ({...image, ...queuedImage})));
+                try {
+                    await processImages(finalImages.map(image => ({...image, ...queuedImage})));
+                    queuedImage.gathered = true;
+                } catch (error) {
+                    await generationFailed(`Failed to save cancelled generation: ${error instanceof Error ? error.message : String(error)}`, queuedImage);
+                    queuedImage.failed = true;
+                }
             }
             if (DEBUG_MODE) console.log("Got cancelled images");
         }
@@ -608,6 +614,7 @@ export const useGeneratorStore = defineStore("generator", () => {
                 let { img } = image;
                 if (image.r2) {
                     const res = await fetch(`${img}`);
+                    if (!res.ok) throw new Error(`Image download returned HTTP ${res.status}`);
                     const blob = await res.blob();
                     const base64 = await convertToBase64(blob) as string;
                     img = base64.split(",")[1];
@@ -671,7 +678,7 @@ export const useGeneratorStore = defineStore("generator", () => {
         const onGeneratorPage = router.currentRoute.value.fullPath === "/";
 
         // TODO: video notification
-        if ((onGeneratorPage && !validGeneratorTypes.includes(generatorType.value)) || !onGeneratorPage) {
+        if (outputs.value.length > 0 && ((onGeneratorPage && !validGeneratorTypes.includes(generatorType.value)) || !onGeneratorPage)) {
             uiStore.showGeneratorBadge = true;
             const notification = ElNotification({
                 title: 'Images Finished',
