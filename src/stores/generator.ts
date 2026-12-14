@@ -408,6 +408,9 @@ export const useGeneratorStore = defineStore("generator", () => {
         
         let model = [selectedModel.value];
         const realModels = filteredAvailableModels.value.filter(el => el.value !== "Random!" && el.value !== "All Models!");
+        if (realModels.length === 0) {
+            return generationFailed("No active image models are currently available for this generation type. Refresh the model list and try again.");
+        }
         if (selectedModel.value === "Random!") {
             model = [realModels[Math.floor(Math.random() * realModels.length)].value];
         } 
@@ -424,6 +427,10 @@ export const useGeneratorStore = defineStore("generator", () => {
         const getMultiSelect = <T>(item: IMultiSelectItem<T>, defaultValue: any): T[] => item.enabled ? item.selected : defaultValue;
         const prompts      = promptMatrix();
         const models       = getMultiSelect(multiSelect.value.model,       model);
+        const inactiveModels = models.filter(name => !realModels.some(active => active.value === name));
+        if (inactiveModels.length > 0) {
+            return generationFailed(`Selected model(s) are not currently active on Stable Horde: ${inactiveModels.join(", ")}. Refresh the model list or choose an active model.`);
+        }
         const guidances    = getMultiSelect(multiSelect.value.guidance,    [params.value.cfg_scale]);
         const steps        = getMultiSelect(multiSelect.value.steps,       [params.value.steps]);
         const clipSkips    = getMultiSelect(multiSelect.value.clipSkip,    [params.value.clip_skip]);
@@ -565,7 +572,8 @@ export const useGeneratorStore = defineStore("generator", () => {
                     }
                 }
             }))
-            await sleep(500);
+            // Stable Horde status polling is intentionally paced to avoid hammering the API.
+            await sleep(5000);
             const t1 = performance.now() / 1000;
             secondsElapsed += t1 - t0;
 
