@@ -186,9 +186,15 @@ handleUrlParams();
             v-else
         >
             <div class="sidebar">
+                <div class="prompt-panel">
+                    <div class="prompt-panel-heading">
+                        <span class="prompt-panel-title">Describe your image</span>
+                        <span class="prompt-panel-caption">Write naturally. Be specific about the subject, setting, lighting, and style.</span>
+                    </div>
+                    <form-prompt-input />
+                </div>
                 <el-collapse v-model="uiStore.activeCollapse" style="margin-bottom: 24px">
-                    <el-collapse-item title="Generation Options" name="1">
-                        <form-prompt-input />
+                    <el-collapse-item title="Advanced settings" name="1">
                         <form-input
                             label="Negative Prompt"
                             prop="negativePrompt"
