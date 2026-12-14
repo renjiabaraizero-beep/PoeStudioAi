@@ -620,6 +620,7 @@ export const useGeneratorStore = defineStore("generator", () => {
         const finalParams: ImageData[] = await Promise.all(
             finalImages.map(async (image) => {
                 let { img } = image;
+                if (!img) throw new Error("Stable Horde returned an empty image result.");
                 if (image.r2) {
                     const res = await fetch(`${img}`);
                     if (!res.ok) throw new Error(`Image download returned HTTP ${res.status}`);
@@ -902,12 +903,8 @@ export const useGeneratorStore = defineStore("generator", () => {
         const store = useUIStore();
         if (error) store.raiseError(error, false);
         if (!queuedImage) return [];
-        //const finalImages = await cancelImage(queuedImage.jobId);
-        // if (finalImages) {
-        //     processImages(finalImages.map(image => ({...image, ...queuedImage})))
-        //         .then(() => queuedImage.gathered = true);
-        // }
-        await cancelImage(queuedImage.jobId);
+        // A request can fail before Horde assigns a job ID.
+        if (queuedImage.jobId) await cancelImage(queuedImage.jobId);
         return [];
     }
 
