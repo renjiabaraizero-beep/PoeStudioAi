@@ -555,8 +555,14 @@ export const useGeneratorStore = defineStore("generator", () => {
                         queuedImage.failed = true;
                         return;
                     }
-                    processImages(finalImages.map(image => ({...image, ...queuedImage})))
-                        .then(() => queuedImage.gathered = true);
+                    try {
+                        await processImages(finalImages.map(image => ({...image, ...queuedImage})));
+                        queuedImage.gathered = true;
+                    } catch (error) {
+                        const message = error instanceof Error ? error.message : String(error);
+                        await generationFailed(`Failed to save generated image: ${message}`, queuedImage);
+                        queuedImage.failed = true;
+                    }
                 }
             }))
             await sleep(500);
