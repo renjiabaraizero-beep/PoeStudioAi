@@ -397,7 +397,7 @@ export const useGeneratorStore = defineStore("generator", () => {
     async function generateImage(type: typeof generatorType["value"]) {
         if (generating.value || !validGeneratorTypes.includes(type)) return [];
 
-        if (prompt.value === "") return generationFailed("Failed to generate: No prompt submitted.");
+        if (prompt.value.trim() === "") return generationFailed("Enter a prompt before generating.");
         for (const multi of Object.values(multiSelect.value)) {
             if (multi.enabled && multi.selected.length === 0) return generationFailed(multi.noneMessage);
         }
