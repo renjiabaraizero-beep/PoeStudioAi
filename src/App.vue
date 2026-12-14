@@ -38,6 +38,10 @@ watch(
 </script>
 
 <template>
+    <div v-if="isMobile" class="mobile-brand" aria-label="POE STUDIO AI">
+        <span class="mobile-brand-mark">P</span>
+        <span>POE STUDIO <strong>AI</strong></span>
+    </div>
     <div :class="{ 'menu-container': !isMobile }">
         <el-menu
             :default-active="route.path"
