@@ -13,9 +13,14 @@ export function validateResponse(
 ) {
     if (DEBUG_MODE) console.log("Validating response...", response, json)
     // If JSON exists and the response status is good
-    if (response.status === goodStatus && json) return true;
-    // If the bad JSON doesn't have a message parameter
-    if (!json.message) return onInvalidResponse(`${msg}: Got response code ${response.status}`);
+    const acceptedStatus = Array.isArray(goodStatus)
+        ? goodStatus.includes(response.status)
+        : response.status === goodStatus;
+    if (acceptedStatus && json) return true;
+    // Handle empty, malformed, or non-object error payloads safely.
+    if (!json || typeof json !== "object" || !json.message) {
+        return onInvalidResponse(`${msg}: Got response code ${response.status}`);
+    }
     // If the bad JSON doesn't have an errors parameter
     if (!json.errors) return onInvalidResponse(`${msg}: ${json.message}`);
     // If the bad JSON has both the message and errors parameter
