@@ -33,10 +33,9 @@ export const useWorkerStore = defineStore("workers", () => {
         return options;
     });
     
-    function updateStore() {
-        if (DEBUG_MODE) console.log("Attempting to update worker store...")
-        updateWorkers();
-        updateTeams();
+    async function updateStore() {
+        if (DEBUG_MODE) console.log("Attempting to update worker store...");
+        await Promise.allSettled([updateWorkers(), updateTeams()]);
     }
 
     /**
@@ -44,11 +43,15 @@ export const useWorkerStore = defineStore("workers", () => {
      * */ 
     async function updateWorkers() {
         const optionsStore = useOptionsStore();
-        const response = await fetch(`${optionsStore.baseURL}/api/v2/workers`);
-        const resJSON: WorkerDetails[] = await response.json();
-        if (!validateResponse(response, resJSON, 200, "Failed to update workers")) return;
-        if (DEBUG_MODE) console.log("Updated workers!", resJSON)
-        workers.value = resJSON.filter(el => el.type === "image");
+        try {
+            const response = await fetch(`${optionsStore.baseURL}/api/v2/workers`);
+            const resJSON: WorkerDetails[] = await response.json();
+            if (!validateResponse(response, resJSON, 200, "Failed to update workers")) return;
+            if (DEBUG_MODE) console.log("Updated workers!", resJSON);
+            workers.value = resJSON.filter(el => el.type === "image");
+        } catch (error) {
+            console.warn("Worker refresh failed; keeping the last known worker list.", error);
+        }
     }
 
     /**
@@ -65,11 +68,15 @@ export const useWorkerStore = defineStore("workers", () => {
 
     async function updateTeams() {
         const optionsStore = useOptionsStore();
-        const response = await fetch(`${optionsStore.baseURL}/api/v2/teams`);
-        const resJSON: TeamDetails[] = await response.json();
-        if (!validateResponse(response, resJSON, 200, "Failed to update teams")) return;
-        if (DEBUG_MODE) console.log("Updated teams!", resJSON)
-        teams.value = resJSON;
+        try {
+            const response = await fetch(`${optionsStore.baseURL}/api/v2/teams`);
+            const resJSON: TeamDetails[] = await response.json();
+            if (!validateResponse(response, resJSON, 200, "Failed to update teams")) return;
+            if (DEBUG_MODE) console.log("Updated teams!", resJSON);
+            teams.value = resJSON;
+        } catch (error) {
+            console.warn("Team refresh failed; keeping the last known team list.", error);
+        }
     }
 
     function sortArray<T, K extends keyof T>(sortType: K, descending = true, data: T[]) {
