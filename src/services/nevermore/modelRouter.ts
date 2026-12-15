@@ -1,0 +1,101 @@
+import type {
+    NevermoreGenerationRequest,
+    NevermoreModelMatch,
+    NevermoreModelRecord,
+} from "@/types/nevermore";
+
+/**
+ * Rank catalog models for a request.
+ *
+ * This is intentionally a transparent first-pass router, not a claim that
+ * metadata can guarantee image quality. Live provider availability is checked
+ * separately by the provider adapter before submission.
+ */
+export function rankNevermoreModels(
+    request: NevermoreGenerationRequest,
+    models: NevermoreModelRecord[],
+): NevermoreModelMatch[] {
+    const wantedStyles = new Set((request.styleTags || []).map(normalize));
+    const preferredProviders = new Set(request.preferredProviderIds || []);
+
+    return models
+        .map((model): NevermoreModelMatch | null => {
+            if (!model.capability.tasks.includes(request.task)) return null;
+
+            const reasons: string[] = [];
+            const warnings: string[] = [];
+            let score = 40;
+
+            const matchingStyles = (model.capability.styles || [])
+                .filter(style => wantedStyles.has(normalize(style)));
+
+            if (wantedStyles.size > 0) {
+                if (matchingStyles.length > 0) {
+                    score += Math.min(24, matchingStyles.length * 8);
+                    reasons.push(`Matches requested style: ${matchingStyles.join(", ")}`);
+                } else {
+                    score -= 8;
+                    warnings.push("No matching style metadata was found.");
+                }
+            } else {
+                reasons.push("Supports the requested generation task.");
+            }
+
+            if (request.negativePrompt && model.capability.supportsNegativePrompt) {
+                score += 4;
+                reasons.push("Supports negative prompts.");
+            }
+
+            if (request.referenceResourceIds?.length && model.capability.supportsImageGuidance) {
+                score += 8;
+                reasons.push("Supports image guidance for reference-led work.");
+            }
+
+            if (request.task === "inpainting" && model.capability.supportsInpainting) {
+                score += 10;
+                reasons.push("Has explicit inpainting support.");
+            }
+
+            if (preferredProviders.size > 0) {
+                const preferred = model.providerIds.some(id => preferredProviders.has(id));
+                score += preferred ? 6 : -6;
+                if (preferred) reasons.push("Matches a preferred provider.");
+            }
+
+            const quality = model.qualitySignals;
+            if (quality?.evaluationScore !== undefined) {
+                score += Math.max(-10, Math.min(15, quality.evaluationScore * 15));
+                reasons.push("Includes an evaluation signal.");
+            } else if (!quality?.sampleCount) {
+                warnings.push("No measured quality history is available yet.");
+            }
+
+            if (quality?.sampleCount && quality.sampleCount < 10) {
+                warnings.push("Quality evidence is based on a small sample.");
+            }
+
+            if (request.requireKnownLicense && model.provenance.licenseStatus !== "open") {
+                return null;
+            }
+            if (model.provenance.licenseStatus === "unknown") {
+                warnings.push("Usage license is unknown; verify before using or redistributing outputs.");
+                score -= 5;
+            } else if (model.provenance.licenseStatus === "restricted") {
+                warnings.push("The source records usage restrictions.");
+                score -= 12;
+            }
+
+            return {
+                model,
+                score,
+                reasons,
+                warnings,
+            };
+        })
+        .filter((match): match is NevermoreModelMatch => match !== null)
+        .sort((a, b) => b.score - a.score || a.model.title.localeCompare(b.model.title));
+}
+
+function normalize(value: string): string {
+    return value.trim().toLocaleLowerCase();
+}
