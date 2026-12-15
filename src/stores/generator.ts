@@ -37,6 +37,27 @@ function sleep(ms: number) {
     return new Promise(res=>setTimeout(res, ms));
 }
 
+/**
+ * Retry safe Horde reads when the API is temporarily unavailable or rate-limits us.
+ * Do not use this for generation submission: retrying a POST could create duplicate jobs.
+ */
+async function fetchWithRetry(url: string, attempts = 4): Promise<Response> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+        try {
+            const response = await fetch(url);
+            if (response.ok || (response.status !== 429 && response.status < 500)) {
+                return response;
+            }
+            lastError = new Error(`Stable Horde temporarily returned HTTP ${response.status}.`);
+        } catch (error) {
+            lastError = error;
+        }
+        if (attempt + 1 < attempts) await sleep(1000 * Math.pow(2, attempt));
+    }
+    throw lastError instanceof Error ? lastError : new Error(String(lastError || "Stable Horde request failed."));
+}
+
 export type GenerationStableArray = GenerationStable & Array<GenerationStable>
 export interface IModelData {
     name?: string;
@@ -628,7 +649,7 @@ export const useGeneratorStore = defineStore("generator", () => {
                 let imageMime = "image/webp";
                 if (!img) throw new Error("Stable Horde returned an empty image result.");
                 if (image.r2) {
-                    const res = await fetch(`${img}`);
+                    const res = await fetchWithRetry(`${img}`);
                     if (!res.ok) throw new Error(`Image download returned HTTP ${res.status}`);
                     const blob = await res.blob();
                     imageMime = blob.type || imageMime;
@@ -1066,7 +1087,7 @@ export const useGeneratorStore = defineStore("generator", () => {
     async function checkImage(imageID: string) {
         const optionsStore = useOptionsStore();
         try {
-            const response = await fetch(`${optionsStore.baseURL}/api/v2/generate/check/`+imageID);
+            const response = await fetchWithRetry(`${optionsStore.baseURL}/api/v2/generate/check/`+imageID);
             const resJSON: RequestStatusCheck = await response.json();
             if (cancelled.value) return { wait_time: 0, done: false };
             if (!validateResponse(response, resJSON, 200, "Failed to check image status", onInvalidResponse)) return false;
@@ -1102,7 +1123,7 @@ export const useGeneratorStore = defineStore("generator", () => {
     async function getImageStatus(imageID: string) {
         const optionsStore = useOptionsStore();
         try {
-            const response = await fetch(`${optionsStore.baseURL}/api/v2/generate/status/`+imageID);
+            const response = await fetchWithRetry(`${optionsStore.baseURL}/api/v2/generate/status/`+imageID);
             const resJSON = await response.json();
             if (!validateResponse(response, resJSON, 200, "Failed to check image status", onInvalidResponse)) return false;
             const generations: GenerationStable[] = resJSON.generations || [];
