@@ -14,15 +14,17 @@ import { convertToBase64 } from "@/utils/base64";
 import { validateResponse } from "@/utils/validate";
 import { ElNotification } from "element-plus";
 import { useVideoStore } from "./video";
+import { buildHordeModelCatalog } from "@/services/nevermore/hordeCatalog";
+import { rankNevermoreModels } from "@/services/nevermore/modelRouter";
 
 function getDefaultStore() {
     return <ModelGenerationInputStable>{
         steps: 30,
         n: 1,
         sampler_name: "k_euler",
-        width: 512,  // make sure these are divisible by 64
-        height: 512, // make sure these are divisible by 64
-        cfg_scale: 7,
+        width: 768,  // keep dimensions divisible by 64 for worker compatibility
+        height: 768,
+        cfg_scale: 6.5,
         seed_variation: 1000,
         seed: "",
         karras: true,
@@ -209,21 +211,81 @@ export const useGeneratorStore = defineStore("generator", () => {
         }
         return selectedModelData.value?.description || "Not Found!";
     })
-    const selectedModel = ref("stable_diffusion");
+    const selectedModel = ref("");
     const selectedModelData = computed<IModelData>(() => modelsData.value.find(el => el.name === selectedModel.value) || {});
+    /**
+     * NEVERMORE ranks the live Horde catalog for the current task. Worker count is
+     * only a capacity tie-breaker, never treated as an image-quality score.
+     */
+    const nevermoreModelMatches = computed(() => {
+        const task = generatorType.value === "Inpainting"
+            ? "inpainting"
+            : generatorType.value === "Img2Img"
+                ? "image-to-image"
+                : "text-to-image";
+        const activeModels = availableModels.value
+            .filter(model => model.value !== "Random!" && model.value !== "All Models!")
+            .map(model => {
+                const metadata = modelsData.value.find(item => item.name === model.value);
+                return {
+                    name: model.value,
+                    count: metadata?.count || 0,
+                    style: metadata?.style,
+                    type: metadata?.type,
+                    description: metadata?.description,
+                };
+            });
+        const catalog = buildHordeModelCatalog(activeModels);
+        const promptText = prompt.value.toLocaleLowerCase();
+        const requestedStyles = [...new Set(catalog
+            .flatMap(model => model.capability.styles || [])
+            .filter(style => style.length > 2 && promptText.includes(style.toLocaleLowerCase())))];
+        return rankNevermoreModels({
+            prompt: prompt.value,
+            negativePrompt: negativePrompt.value || undefined,
+            task,
+            styleTags: requestedStyles,
+            referenceResourceIds: currentImageProps.value.sourceImage ? ["active-reference"] : undefined,
+        }, catalog).sort((a, b) => {
+            if (b.score !== a.score) return b.score - a.score;
+            const aCount = activeModels.find(model => model.name === a.model.id)?.count || 0;
+            const bCount = activeModels.find(model => model.name === b.model.id)?.count || 0;
+            return bCount - aCount || a.model.title.localeCompare(b.model.title);
+        });
+    });
+
     const filteredAvailableModels = computed(() => {
         if (availableModels.value.length === 0) return [];
+        const isInpaintingModel = (name: string) => {
+            const metadata = modelsData.value.find(model => model.name === name);
+            return name.toLowerCase().includes("inpainting") ||
+                (metadata?.type || "").toLowerCase().includes("inpainting");
+        };
         let filtered = availableModels.value.filter(el => {
             if (generatorType.value === "Inpainting") {
-                return el.value.includes("inpainting") && el.value !== "Stable Diffusion 2 Depth";
+                return isInpaintingModel(el.value) && el.value !== "Stable Diffusion 2 Depth";
             }
             if (generatorType.value === "Img2Img") {
-                return el.value !== "stable_diffusion_2.0" && !el.value.includes("inpainting");
+                return el.value !== "stable_diffusion_2.0" && !isInpaintingModel(el.value);
             }
-            return !el.value.includes("inpainting") && el.value !== "pix2pix" && el.value !== "Stable Diffusion 2 Depth";
+            return !isInpaintingModel(el.value) && el.value !== "pix2pix" && el.value !== "Stable Diffusion 2 Depth";
         });
-        if (filtered.length > 0 && !filtered.find(el => el.value === selectedModel.value)) {
-            selectedModel.value = filtered[0].value;
+        const ranking = new Map(nevermoreModelMatches.value.map((match, index) => [match.model.id, index]));
+        filtered.sort((a, b) =>
+            (ranking.get(a.value) ?? Number.MAX_SAFE_INTEGER) -
+            (ranking.get(b.value) ?? Number.MAX_SAFE_INTEGER)
+        );
+        const compatibleModels = filtered.filter(el => el.value !== "Random!" && el.value !== "All Models!");
+        if (
+            compatibleModels.length > 0 &&
+            !compatibleModels.some(el => el.value === selectedModel.value) &&
+            selectedModel.value !== "Random!" &&
+            selectedModel.value !== "All Models!"
+        ) {
+            selectedModel.value = compatibleModels[0].value;
+        }
+        if (compatibleModels.length > 0 && nevermoreModelMatches.value[0]?.model.id === filtered[0]?.value) {
+            filtered[0] = { ...filtered[0], label: `NEVERMORE pick · ${filtered[0].label}` };
         }
         if (multiSelect.value.model.enabled) {
             filtered = filtered.filter(el => el.value !== "Random!" && el.value !== "All Models!");
@@ -1297,6 +1359,7 @@ export const useGeneratorStore = defineStore("generator", () => {
         sourceGeneratorTypes,
         // Computed
         filteredAvailableModels,
+        nevermoreModelMatches,
         kudosCost,
         canGenerate,
         modelDescription,
