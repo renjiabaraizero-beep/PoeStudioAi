@@ -22,8 +22,8 @@ function getDefaultStore() {
         steps: 30,
         n: 1,
         sampler_name: "k_euler",
-        width: 768,  // keep dimensions divisible by 64 for worker compatibility
-        height: 768,
+        width: 576,  // stay within the current anonymous-request resolution limit
+        height: 576,
         cfg_scale: 6.5,
         seed_variation: 1000,
         seed: "",
@@ -462,7 +462,7 @@ export const useGeneratorStore = defineStore("generator", () => {
     const canGenerate = computed(() => {
         const dashStore = useDashboardStore();
         const affordable = (dashStore.user.kudos as number) > kudosCost.value;
-        const higherDimensions = (params.value.height as number) * (params.value.width as number) > 1024*1024;
+        const higherDimensions = (params.value.width as number) > 576 || (params.value.height as number) > 576;
         const higherSteps = accurateSteps.value > 50;
         return affordable || (!higherDimensions && !higherSteps);
     })
