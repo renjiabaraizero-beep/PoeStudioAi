@@ -1,13 +1,15 @@
-# POE STUDIO AI
+# NEVERMORE
 
-**POE STUDIO AI** is a browser-based image studio for creating, transforming, and organizing images.
+**NEVERMORE** is a browser-based image studio for creating, transforming, and organizing images. Its art-intelligence layer ranks currently available Stable Horde models against the requested generation task and prompt metadata, then explains its recommendation.
 
-This project is based on the open-source Stable UI interface originally created by Aqualxx. Its current generation connection uses [Stable Horde](https://stablehorde.net/), a crowdsourced network of volunteer Stable Diffusion workers. This lets people generate images without running a local GPU.
+Generation is provided through [Stable Horde](https://stablehorde.net/), a crowdsourced network of volunteer Stable Diffusion workers. Availability, queue times, and output quality depend on the active volunteer worker pool. NEVERMORE does not promise unlimited free generation or measured quality where no evaluation data exists.
 
 ## Current features
 
 - Text-to-image generation
 - Image-to-image workflows and inpainting
+- NEVERMORE model recommendations based on task compatibility and available model metadata
+- Explanations and warnings for model recommendations
 - Configurable generation settings, including resolution, batch size, and NSFW setting
 - Multiple Stable Diffusion models, depending on available workers
 - Image gallery with favorites, downloads, sharing, and deletion
@@ -47,6 +49,6 @@ npm run build
 
 ## Credits and license
 
-POE STUDIO AI is based on the original [Aqualxx Stable UI project](https://github.com/aqualxx/stable-ui). Retain the original project's license and attribution when redistributing this fork.
+NEVERMORE retains the original attribution and license requirements of the underlying [Aqualxx Stable UI project](https://github.com/aqualxx/stable-ui) and the POE STUDIO AI work from which this branch developed. Preserve the upstream license when redistributing this fork.
 
-Image generation is currently provided through Stable Horde and depends on its volunteer worker network and service availability.
+Image generation currently uses Stable Horde. Model catalog metadata does not establish model licensing, and the router does not invent license or image-quality claims. Verify upstream model terms before use or redistribution.
