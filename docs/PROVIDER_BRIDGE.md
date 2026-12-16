@@ -1,7 +1,6 @@
 # NEVERMORE Provider Bridge
 
 ## Purpose
-
 NEVERMORE is the provider coordinator. It owns the prompt experience, provider selection, job lifecycle, image validation, and delivery. Providers supply inference only. RAVEN observes the full lifecycle and helps identify what succeeds or fails.
 
 The design must support more than one generation backend without exposing backend-specific controls in the studio UI. The build order is deliberate: prove Imagine works first, bring Horde in second, then combine the strongest parts into a new NEVERMORE generation core. Do not make Horde the foundation that Imagine has to fit into.
@@ -56,6 +55,17 @@ Each provider adapter should implement the same lifecycle:
 4. getStatus: normalize queued, processing, completed, failed, and cancelled states, plus queue/progress details when available.
 5. getResult: return image bytes or a validated data URL, plus model, seed, and provider metadata.
 6. cancel: cancel when the provider supports it; otherwise mark the client request cancelled without pretending the remote job stopped.
+
+### Image dimensions
+
+NEVERMORE must not impose a global 576×576 ceiling. That value was a workaround for the previous anonymous Horde request path, not a permanent product limit.
+
+- Do not add a manual image-size selector to the simplified studio UI. The user wants prompt-first generation with provider complexity kept behind the scenes.
+- Each provider must report its supported width, height, aspect ratios, and any total-pixel or sampler-work constraints through its capabilities.
+- NEVERMORE should choose dimensions automatically from the requested composition and the selected provider's actual capabilities. Preserve portrait, landscape, and square intent where supported.
+- The coordinator must validate the final request against the chosen provider before submission. It must not silently clamp dimensions to 576×576 or distort the requested aspect ratio.
+- If a provider cannot satisfy the chosen dimensions within the zero-cost policy, mark that provider ineligible and try another verified provider only when one exists. Do not spend kudos, credits, tokens, or paid compute to bypass a provider limit.
+- Record requested and accepted dimensions in RAVEN's event history so failures and quality can be compared accurately.
 
 The coordinator should own retries, timeouts, fallback decisions, and final image validation. Adapters should only translate provider-specific API behavior into the shared contract.
 
@@ -116,10 +126,11 @@ RAVEN may recommend routing changes based on observed outcomes. Automatic change
 1. Finish and verify the minimal NEVERMORE prompt/NSFW interface.
 2. Make Imagine work independently first: inspect its setup, dependencies, model requirements, API, image output, error handling, and licensing; then run an end-to-end generation test that produces and displays a real image. Do not mark it complete based on a successful server start alone.
 3. Record Imagine's actual compute requirements and test whether it can run in the genuinely available zero-cost environment. CPU compatibility is not proof of acceptable speed; measure it. Do not invent or assume a host machine.
-4. Add RAVEN's common event recording around the verified Imagine path so every request, progress state, output, and failure is observable.
-5. Bring Horde back as a separate provider. Verify discovery, eligibility, submission, polling, cancellation, and image delivery independently.
-6. Build the new combined NEVERMORE execution core around the shared provider contract. Unite Imagine's direct server path with Horde's distributed scheduling while preserving provider-specific diagnostics.
-7. Enable cross-provider fallback only after both providers pass independent end-to-end tests and can honor the same request requirements.
-8. Add outcome summaries and model/provider performance history. Consider automated image-quality inspection only when a genuinely free evaluator is identified and measured.
+4. Record requested and actual image dimensions in the provider tests. Verify larger portrait, landscape, and square outputs where the available provider and free compute can support them. A successful build is not proof that higher resolutions generate.
+5. Add RAVEN's common event recording around the verified Imagine path so every request, progress state, output, and failure is observable.
+6. Bring Horde back as a separate provider. Verify discovery, eligibility, submission, polling, cancellation, and image delivery independently.
+7. Build the new combined NEVERMORE execution core around the shared provider contract. Unite Imagine's direct server path with Horde's distributed scheduling while preserving provider-specific diagnostics.
+8. Enable cross-provider fallback only after both providers pass independent end-to-end tests and can honor the same request requirements.
+9. Add outcome summaries and model/provider performance history. Consider automated image-quality inspection only when a genuinely free evaluator is identified and measured.
 
 The first milestone is a real, displayed image from Imagine. The second is a verified Horde path. The third is the new combined engine, monitored by RAVEN. No stage is complete until its actual output is tested.
