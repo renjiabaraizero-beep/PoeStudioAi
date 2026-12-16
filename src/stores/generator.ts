@@ -21,10 +21,10 @@ function getDefaultStore() {
     return <ModelGenerationInputStable>{
         steps: 30,
         n: 1,
-        sampler_name: "k_euler",
-        width: 512,  // make sure these are divisible by 64
-        height: 512, // make sure these are divisible by 64
-        cfg_scale: 7,
+        sampler_name: "k_dpmpp_2m",
+        width: 768,  // keep dimensions divisible by 64 for worker compatibility
+        height: 768,
+        cfg_scale: 6.5,
         seed_variation: 1000,
         seed: "",
         karras: true,
