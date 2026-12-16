@@ -3,35 +3,26 @@ import { computed, reactive, ref } from 'vue';
 import { useGeneratorStore } from '@/stores/generator';
 import {
     type FormRules,
-    ElCollapse,
-    ElCollapseItem,
     ElForm,
     ElButton,
     ElCard,
     ElMenu,
     vLoading,
-    ElLoading,
-    ElTooltip
+    ElLoading
 } from 'element-plus';
 import {
     Comment,
     PictureFilled,
-    MagicStick,
 } from '@element-plus/icons-vue';
 import BrushFilled from '../components/icons/BrushFilled.vue';
 import StarEdit24Regular from '../components/icons/StarEdit24Regular.vue';
 import ImageSearch from '../components/icons/ImageSearch.vue';
 import ImageProgress from '../components/ImageProgress.vue';
-import FormSlider from '../components/FormSlider.vue';
-import FormSelect from '../components/FormSelect.vue';
-import FormInput from '../components/FormInput.vue';
 import FormSwitch from '../components/FormSwitch.vue';
-import FormModelSelect from '../components/FormModelSelect.vue';
 import FormPromptInput from '../components/FormPromptInput.vue';
 import GeneratedCarousel from '../components/GeneratedCarousel.vue'
 import CustomCanvas from '../components/CustomCanvas.vue';
 import GeneratorMenuItem from '../components/GeneratorMenuItem.vue';
-import DialogList from '../components/DialogList.vue';
 import RatingView from '../components/RatingView.vue';
 import BaseLink from '../components/BaseLink.vue';
 import { useUIStore } from '@/stores/ui';
@@ -53,8 +44,6 @@ const optionsStore = useOptionsStore();
 const ratingStore = useRatingStore();
 const videoStore = useVideoStore();
 const { ellipsis } = useEllipsis();
-
-const negativePromptLibrary = ref(false);
 
 const pendingRequests = computed(() => store.queue.filter(el => el.jobId === '' || !el.waitData));
 
@@ -84,26 +73,6 @@ function onMenuChange(key: any) {
     disableBadge();
     console.log(key)
 }
-
-const availablePostProcessors = computed(() => {
-    const upscalersDisabled = 
-        store.postProcessors.includes("RealESRGAN_x4plus_anime_6B") ||
-        store.postProcessors.includes("RealESRGAN_x4plus") ||
-        store.postProcessors.includes("NMKD_Siax") ||
-        store.postProcessors.includes("4x_AnimeSharp");
-
-    const upscalerDisabled = (name: string) => !store.postProcessors.includes(name as any) && upscalersDisabled;
-
-    return [
-        "GFPGAN",
-        "CodeFormers",
-        { label: "RealESRGAN_x4plus", value: "RealESRGAN_x4plus", disabled: upscalerDisabled("RealESRGAN_x4plus") }, 
-        { label: "RealESRGAN_x4plus_anime_6B", value: "RealESRGAN_x4plus_anime_6B", disabled: upscalerDisabled("RealESRGAN_x4plus_anime_6B") },
-        { label: "NMKD_Siax", value: "NMKD_Siax", disabled: upscalerDisabled("NMKD_Siax") },
-        { label: "4x_AnimeSharp", value: "4x_AnimeSharp", disabled: upscalerDisabled("4x_AnimeSharp") },
-        "strip_background"
-    ]
-})
 
 disableBadge();
 handleUrlParams();
@@ -166,57 +135,14 @@ handleUrlParams();
                     </div>
                     <form-prompt-input />
                 </div>
-                <el-collapse v-model="uiStore.activeCollapse" style="margin-bottom: 24px">
-                    <el-collapse-item title="Optional settings" name="1">
-                        <form-input
-                            label="Negative Prompt"
-                            prop="negativePrompt"
-                            v-model="store.negativePrompt"
-                            :autosize="{ maxRows: 6 }"
-                            resize="vertical"
-                            type="textarea"
-                            placeholder="What should the image avoid?"
-                            info="Optional. Describe elements you do not want in the image."
-                        >
-                            <template #inline>
-                                <el-button class="small-btn" style="margin-top: 2px" @click="() => store.pushToNegativeLibrary(store.negativePrompt)" text>Save preset</el-button>
-                                <el-button class="small-btn" style="margin-top: 2px" @click="() => negativePromptLibrary = true" text>Load preset</el-button>
-                            </template>
-                        </form-input>
-                        <form-input label="Seed" prop="seed" v-model="store.params.seed" placeholder="Leave blank for a random result">
-                            <template #append>
-                                <el-tooltip content="Generate a random seed" placement="top">
-                                    <el-button :icon="MagicStick" @click="() => store.params.seed = Math.abs((Math.random() * 2 ** 32) | 0).toString()" />
-                                </el-tooltip>
-                            </template>
-                        </form-input>
-                        <form-model-select />
-                        <form-select
-                            label="Post-processors"
-                            prop="postProcess"
-                            v-model="store.postProcessors"
-                            :options="availablePostProcessors"
-                            info="Optional finishing tools for face restoration, upscaling, or background removal."
-                            multiple
-                        />
-                        <form-switch
-                            label="Allow NSFW"
-                            prop="nsfw"
-                            v-model="store.nsfw"
-                            info="When disabled, generated images flagged as NSFW are censored."
-                        />
-                        <form-slider
-                            v-if="store.sourceGeneratorTypes.includes(store.generatorType)"
-                            label="Image strength"
-                            prop="denoise"
-                            v-model="store.params.denoising_strength"
-                            :min="store.minDenoise"
-                            :max="store.maxDenoise"
-                            :step="0.01"
-                            info="Lower values preserve more of the uploaded image. Higher values allow more change."
-                        />
-                    </el-collapse-item>
-                </el-collapse>
+                <div class="generation-controls">
+                    <form-switch
+                        label="Allow NSFW"
+                        prop="nsfw"
+                        v-model="store.nsfw"
+                        info="When enabled, NEVERMORE may return images flagged as NSFW."
+                    />
+                </div>
             </div>
             <div class="main">
                 <el-button @click="() => store.resetStore()" class="reset-btn">Reset</el-button>
@@ -294,28 +220,12 @@ handleUrlParams();
             </div>
         </el-form>
     </div>
-    <DialogList
-        v-model="negativePromptLibrary"
-        title="Negative Prompts"
-        :list="store.negativePromptLibrary"
-        empty-description="No negative prompts found"
-        search-empty-description="Found no matching negative prompt(s) from your search."
-        search-text="Search by prompt"
-        deleteText="Delete preset"
-        useText="Use preset"
-        @use="negPrompt => store.negativePrompt = negPrompt"
-        @delete="() => store.removeFromNegativeLibrary"
-    />
+
 </template>
 
 <style>
 :root {
     --sidebar-width: 70px
-}
-
-.small-btn {
-    padding: 6px 8px;
-    height: unset;
 }
 
 .generator-types {
@@ -368,6 +278,11 @@ handleUrlParams();
 .sidebar {
     grid-area: sidebar;
     max-width: 90%;
+}
+
+.generation-controls {
+    margin-top: 18px;
+    padding: 12px 0;
 }
 
 .image {

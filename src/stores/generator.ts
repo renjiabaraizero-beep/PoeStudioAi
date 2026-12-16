@@ -91,6 +91,8 @@ export type ICurrentGeneration = GenerationInputStable & {
     waitData?: RequestStatusCheck;
     /** Models already attempted when Horde reports no eligible worker. */
     fallbackAttempted?: string[];
+    /** Consecutive polls where Horde reports no eligible worker for this request. */
+    impossiblePolls?: number;
 }
 
 interface ITypeParams {
