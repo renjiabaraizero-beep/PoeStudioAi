@@ -32,7 +32,7 @@ Download the PNG files and `nevermore-imagine-kaggle-results.json` from the Kagg
 ## Important technical findings
 
 - Do **not** run Imagine's upstream `build.sh` for this test. It explicitly installs CPU-only PyTorch, which would defeat the Kaggle GPU.
-- The notebook runs Imagine's Python source directly against Kaggle's existing CUDA PyTorch. It adds a local-only one-line registration for Diffusers' LCM scheduler because the selected LCM checkpoint expects that scheduler and upstream Imagine does not list it. This patch exists only in the temporary Kaggle working copy.
+- The notebook runs Imagine's Python source directly against Kaggle's existing CUDA PyTorch. It applies two local-only compatibility patches in the temporary copy: pass the checkpoint's Diffusers config explicitly to `from_single_file`, and register Diffusers' LCM scheduler because the selected LCM checkpoint expects it and upstream Imagine does not list it. These patches do not alter the upstream repository or NEVERMORE production code.
 - Imagine loads the model pipeline from the checkpoint on each generation request. This may add significant startup time.
 - The upstream server disables its Diffusers safety checker and its HTTP server has no authentication. The notebook binds it to `127.0.0.1` only. Do not expose this server publicly.
 - The test checkpoint is [Lykon/dreamshaper-8-lcm](https://huggingface.co/Lykon/dreamshaper-8-lcm), licensed CreativeML OpenRAIL-M. Review the model card and license before use.
