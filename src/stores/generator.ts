@@ -256,14 +256,19 @@ export const useGeneratorStore = defineStore("generator", () => {
 
     const filteredAvailableModels = computed(() => {
         if (availableModels.value.length === 0) return [];
+        const isInpaintingModel = (name: string) => {
+            const metadata = modelsData.value.find(model => model.name === name);
+            return name.toLowerCase().includes("inpainting") ||
+                (metadata?.type || "").toLowerCase().includes("inpainting");
+        };
         let filtered = availableModels.value.filter(el => {
             if (generatorType.value === "Inpainting") {
-                return el.value.toLowerCase().includes("inpainting") && el.value !== "Stable Diffusion 2 Depth";
+                return isInpaintingModel(el.value) && el.value !== "Stable Diffusion 2 Depth";
             }
             if (generatorType.value === "Img2Img") {
-                return el.value !== "stable_diffusion_2.0" && !el.value.toLowerCase().includes("inpainting");
+                return el.value !== "stable_diffusion_2.0" && !isInpaintingModel(el.value);
             }
-            return !el.value.toLowerCase().includes("inpainting") && el.value !== "pix2pix" && el.value !== "Stable Diffusion 2 Depth";
+            return !isInpaintingModel(el.value) && el.value !== "pix2pix" && el.value !== "Stable Diffusion 2 Depth";
         });
         const ranking = new Map(nevermoreModelMatches.value.map((match, index) => [match.model.id, index]));
         filtered.sort((a, b) =>
