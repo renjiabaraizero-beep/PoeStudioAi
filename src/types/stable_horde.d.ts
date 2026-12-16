@@ -182,6 +182,12 @@ export interface RequestStatusCheck {
   kudos?: number;
   /** If False, this request will not be able to be completed with the pool of workers currently available */
   is_possible?: boolean;
+  /** Number of workers that currently pass all known capability checks for this request. */
+  eligible_workers?: number;
+  /** Number of advertised generation threads across eligible workers. */
+  eligible_worker_threads?: number;
+  /** Structured explanation when no worker can satisfy the request. */
+  impossible_reason?: Record<string, unknown> | string;
 }
 
 export type GenerationStable = Generation & {
