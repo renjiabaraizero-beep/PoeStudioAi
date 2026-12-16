@@ -36,7 +36,7 @@ Download the PNG files and `nevermore-imagine-kaggle-results.json` from the Kagg
 - Imagine loads the model pipeline from the checkpoint on each generation request. This may add significant startup time.
 - The upstream server disables its Diffusers safety checker and its HTTP server has no authentication. The notebook binds it to `127.0.0.1` only. Do not expose this server publicly.
 - The test checkpoint is [Lykon/dreamshaper-8-lcm](https://huggingface.co/Lykon/dreamshaper-8-lcm), licensed CreativeML OpenRAIL-M. Review the model card and license before use.
-- Imagine is archived and licensed AGPL-3.0. This notebook clones and runs upstream source unmodified. It does not copy Imagine source into NEVERMORE.
+- Imagine is archived and licensed AGPL-3.0. The notebook clones upstream source and applies only the two documented, temporary Kaggle compatibility patches. It does not copy Imagine source into NEVERMORE.
 - A successful notebook run proves only that the engine can generate under that temporary Kaggle session. It does not make Kaggle a permanent or always-on NEVERMORE backend.
 
 ## Pass criteria
