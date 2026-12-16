@@ -1,0 +1,44 @@
+# Kaggle Imagine GPU experiment
+
+This experiment is a **temporary proof of capability**, not a production deployment.
+
+## Why Kaggle
+
+Kaggle currently documents free GPU access with a weekly GPU quota of around 30 hours, sometimes higher depending on demand and available resources. GPU availability is limited and can involve a queue. Its notebook documentation lists a 12-hour execution limit for CPU/GPU sessions and approximately 20 GB of auto-saved working disk. Actual accelerator options and quotas are shown in the user's Kaggle account and can change.
+
+Official references:
+- [Kaggle Notebooks documentation](https://www.kaggle.com/docs/notebooks)
+- [Kaggle efficient GPU usage and quota guidance](https://www.kaggle.com/docs/efficient-gpu-usage)
+
+Do not enable paid add-ons or attach a billable Google Cloud project. Stop the GPU session when the test is complete.
+
+## Notebook
+
+Open `experiments/kaggle_imagine_gpu_test.ipynb` in Kaggle using the notebook import/upload flow. In Notebook Settings, select an available **free GPU** accelerator, then run the notebook from the top.
+
+The notebook:
+1. Verifies that CUDA is available and reports the actual GPU.
+2. Installs Diffusers dependencies while preserving Kaggle's CUDA-enabled PyTorch.
+3. Clones the archived Imagine repository without modifying it.
+4. Downloads the 2.13 GB DreamShaper 8 LCM checkpoint from Hugging Face.
+5. Starts Imagine on localhost only.
+6. Calls Imagine's HTTP `/generate` endpoint.
+7. Validates and displays the returned PNG at 768×512, then attempts 768×768.
+8. Records elapsed time, observed GPU memory use, image dimensions, and output paths.
+9. Stops the temporary server.
+
+Download the PNG files and `nevermore-imagine-kaggle-results.json` from the Kaggle notebook output before ending the session.
+
+## Important technical findings
+
+- Do **not** run Imagine's upstream `build.sh` for this test. It explicitly installs CPU-only PyTorch, which would defeat the Kaggle GPU.
+- The notebook runs Imagine's Python source directly against Kaggle's existing CUDA PyTorch.
+- Imagine loads the model pipeline from the checkpoint on each generation request. This may add significant startup time.
+- The upstream server disables its Diffusers safety checker and its HTTP server has no authentication. The notebook binds it to `127.0.0.1` only. Do not expose this server publicly.
+- The test checkpoint is [Lykon/dreamshaper-8-lcm](https://huggingface.co/Lykon/dreamshaper-8-lcm), licensed CreativeML OpenRAIL-M. Review the model card and license before use.
+- Imagine is archived and licensed AGPL-3.0. This notebook clones and runs upstream source unmodified. It does not copy Imagine source into NEVERMORE.
+- A successful notebook run proves only that the engine can generate under that temporary Kaggle session. It does not make Kaggle a permanent or always-on NEVERMORE backend.
+
+## Pass criteria
+
+A notebook setup, package install, or server startup is **not** a pass. The test passes only if Imagine returns a decodable PNG through its HTTP API and the notebook verifies its actual pixel dimensions. The 768×768 attempt is recorded separately so a memory failure there does not erase a successful 768×512 result.
