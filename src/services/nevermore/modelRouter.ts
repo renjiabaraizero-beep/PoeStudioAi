@@ -39,7 +39,8 @@ export function rankNevermoreModels(
                 ...(model.tags || []),
                 ...(model.capability.styles || []),
             ].join(" ").toLocaleLowerCase();
-            const matchingTerms = promptTerms.filter(term => metadataText.includes(term));
+            const metadataTerms = new Set(getPromptTerms(metadataText));
+            const matchingTerms = promptTerms.filter(term => metadataTerms.has(term));
             if (matchingTerms.length > 0) {
                 score += Math.min(18, matchingTerms.length * 3);
                 reasons.push(`Prompt relevance metadata: ${matchingTerms.join(", ")}`);
