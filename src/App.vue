@@ -38,9 +38,9 @@ watch(
 </script>
 
 <template>
-    <div v-if="isMobile" class="mobile-brand" aria-label="POE STUDIO AI">
-        <span class="mobile-brand-mark">P</span>
-        <span>POE STUDIO <strong>AI</strong></span>
+    <div v-if="isMobile" class="mobile-brand" aria-label="NEVERMORE">
+        <span class="mobile-brand-mark">N</span>
+        <span>NEVER<strong>MORE</strong></span>
     </div>
     <div :class="{ 'menu-container': !isMobile }">
         <el-menu
@@ -53,7 +53,7 @@ watch(
         >
             <el-menu-item index="brand" class="remove-item-styling center-vertical" v-if="!isMobile">
                 <template #title>
-                    <div style="font-size: 20px; font-weight: 700; letter-spacing: 0.04em;">POE STUDIO AI</div>
+                    <div style="font-size: 20px; font-weight: 700; letter-spacing: 0.04em;">NEVERMORE</div>
                 </template>
             </el-menu-item>
             <MainMenuItem :isMobile="isMobile" index="/dashboard">
