@@ -89,6 +89,8 @@ export type ICurrentGeneration = GenerationInputStable & {
     failed: boolean;
     index: number;
     waitData?: RequestStatusCheck;
+    /** Models already attempted when Horde reports no eligible worker. */
+    fallbackAttempted?: string[];
 }
 
 interface ITypeParams {
