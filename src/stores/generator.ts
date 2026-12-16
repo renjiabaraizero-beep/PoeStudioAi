@@ -687,7 +687,7 @@ export const useGeneratorStore = defineStore("generator", () => {
                     return;
                 }
 
-                if (status.is_possible === false) {
+                if (status.is_possible === false && !status.done) {
                     // Horde availability is transient. A queued request may briefly report
                     // is_possible=false while workers change state; never cancel on the first
                     // negative poll. Keep the live request for up to 12 polls (~60 seconds).
@@ -731,6 +731,7 @@ export const useGeneratorStore = defineStore("generator", () => {
                     queuedImage.failed = true;
                     return;
                 }
+                queuedImage.impossiblePolls = 0;
                 queuedImage.waitData = status;
     
                 if (status.done) {
