@@ -638,6 +638,7 @@ export const useGeneratorStore = defineStore("generator", () => {
                 index: i,
                 gathered: false,
                 failed: false,
+                fallbackAttempted: [...(paramsCached[i].models || [])],
             })
         }
 
@@ -685,7 +686,38 @@ export const useGeneratorStore = defineStore("generator", () => {
                 }
 
                 if (status.is_possible === false) {
-                    generationFailed("Failed to generate: Generation not possible.", queuedImage);
+                    // Model worker counts can go stale between the model refresh and Horde's
+                    // dispatch check. Cancel this impossible job and try the next ranked,
+                    // currently-online compatible model once each before giving up.
+                    const attempted = queuedImage.fallbackAttempted || [...(queuedImage.models || [])];
+                    await updateAvailableModels();
+                    const fallback = nevermoreModelMatches.value.find(match =>
+                        !attempted.includes(match.model.id) &&
+                        isModelAllowedForGenerator(match.model.id) &&
+                        (modelsData.value.find(item => item.name === match.model.id)?.count || 0) > 0
+                    );
+                    if (fallback) {
+                        await cancelImage(queuedImage.jobId);
+                        queuedImage.fallbackAttempted = [...attempted, fallback.model.id];
+                        queuedImage.models = [fallback.model.id];
+                        queuedImage.jobId = "";
+                        queuedImage.waitData = undefined;
+                        useUIStore().raiseWarning(
+                            `That model has no eligible workers. NEVERMORE is retrying with ${fallback.model.id}.`,
+                            true
+                        );
+                        return;
+                    }
+                    const eligible = typeof status.eligible_workers === "number"
+                        ? ` Eligible workers: ${status.eligible_workers}.`
+                        : "";
+                    const reason = status.impossible_reason
+                        ? ` Reason: ${JSON.stringify(status.impossible_reason)}.`
+                        : "";
+                    generationFailed(
+                        `Failed to generate: Horde currently has no eligible workers for this request after trying the available compatible models.${eligible}${reason} Refresh the model list and try again when workers are available.`,
+                        queuedImage
+                    );
                     queuedImage.failed = true;
                     return;
                 }
