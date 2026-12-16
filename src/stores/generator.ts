@@ -213,6 +213,20 @@ export const useGeneratorStore = defineStore("generator", () => {
     })
     const selectedModel = ref("");
     const selectedModelData = computed<IModelData>(() => modelsData.value.find(el => el.name === selectedModel.value) || {});
+    const isInpaintingModel = (name: string) => {
+        const metadata = modelsData.value.find(model => model.name === name);
+        return name.toLowerCase().includes("inpainting") ||
+            (metadata?.type || "").toLowerCase().includes("inpainting");
+    };
+    const isModelAllowedForGenerator = (name: string) => {
+        if (generatorType.value === "Inpainting") {
+            return isInpaintingModel(name) && name !== "Stable Diffusion 2 Depth";
+        }
+        if (generatorType.value === "Img2Img") {
+            return name !== "stable_diffusion_2.0" && !isInpaintingModel(name);
+        }
+        return !isInpaintingModel(name) && name !== "pix2pix" && name !== "Stable Diffusion 2 Depth";
+    };
     /**
      * NEVERMORE ranks the live Horde catalog for the current task. Worker count is
      * only a capacity tie-breaker, never treated as an image-quality score.
@@ -224,7 +238,11 @@ export const useGeneratorStore = defineStore("generator", () => {
                 ? "image-to-image"
                 : "text-to-image";
         const activeModels = availableModels.value
-            .filter(model => model.value !== "Random!" && model.value !== "All Models!")
+            .filter(model =>
+                model.value !== "Random!" &&
+                model.value !== "All Models!" &&
+                isModelAllowedForGenerator(model.value)
+            )
             .map(model => {
                 const metadata = modelsData.value.find(item => item.name === model.value);
                 return {
@@ -256,20 +274,7 @@ export const useGeneratorStore = defineStore("generator", () => {
 
     const filteredAvailableModels = computed(() => {
         if (availableModels.value.length === 0) return [];
-        const isInpaintingModel = (name: string) => {
-            const metadata = modelsData.value.find(model => model.name === name);
-            return name.toLowerCase().includes("inpainting") ||
-                (metadata?.type || "").toLowerCase().includes("inpainting");
-        };
-        let filtered = availableModels.value.filter(el => {
-            if (generatorType.value === "Inpainting") {
-                return isInpaintingModel(el.value) && el.value !== "Stable Diffusion 2 Depth";
-            }
-            if (generatorType.value === "Img2Img") {
-                return el.value !== "stable_diffusion_2.0" && !isInpaintingModel(el.value);
-            }
-            return !isInpaintingModel(el.value) && el.value !== "pix2pix" && el.value !== "Stable Diffusion 2 Depth";
-        });
+        let filtered = availableModels.value.filter(el => isModelAllowedForGenerator(el.value));
         const ranking = new Map(nevermoreModelMatches.value.map((match, index) => [match.model.id, index]));
         filtered.sort((a, b) =>
             (ranking.get(a.value) ?? Number.MAX_SAFE_INTEGER) -
