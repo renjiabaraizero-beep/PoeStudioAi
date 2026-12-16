@@ -250,7 +250,8 @@ export const useGeneratorStore = defineStore("generator", () => {
             .filter(model =>
                 model.value !== "Random!" &&
                 model.value !== "All Models!" &&
-                isModelAllowedForGenerator(model.value)
+                isModelAllowedForGenerator(model.value) &&
+                (modelsData.value.find(item => item.name === model.value)?.count || 0) > 0
             )
             .map(model => {
                 const metadata = modelsData.value.find(item => item.name === model.value);
@@ -537,9 +538,13 @@ export const useGeneratorStore = defineStore("generator", () => {
         const { sourceImage, maskImage, sourceProcessing } = getImageProps(type);
         
         let model = [selectedModel.value];
-        const realModels = filteredAvailableModels.value.filter(el => el.value !== "Random!" && el.value !== "All Models!");
+        const realModels = filteredAvailableModels.value.filter(el =>
+            el.value !== "Random!" &&
+            el.value !== "All Models!" &&
+            (modelsData.value.find(item => item.name === el.value)?.count || 0) > 0
+        );
         if (realModels.length === 0) {
-            return generationFailed("No active image models are currently available for this generation type. Refresh the model list and try again.");
+            return generationFailed("No compatible Stable Horde workers are online for this task right now. NEVERMORE has not submitted a request. Try again when a compatible worker appears.");
         }
         if (selectedModel.value === "Random!") {
             model = [realModels[Math.floor(Math.random() * realModels.length)].value];
