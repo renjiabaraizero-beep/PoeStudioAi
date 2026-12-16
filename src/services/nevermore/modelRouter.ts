@@ -29,6 +29,22 @@ export function rankNevermoreModels(
             const matchingStyles = (model.capability.styles || [])
                 .filter(style => wantedStyles.has(normalize(style)));
 
+            // Use descriptive metadata as a weak relevance signal. This helps
+            // distinguish models when no explicit style tag was requested,
+            // without pretending that names or descriptions prove image quality.
+            const promptTerms = getPromptTerms(request.prompt);
+            const metadataText = [
+                model.title,
+                model.description || "",
+                ...(model.tags || []),
+                ...(model.capability.styles || []),
+            ].join(" ").toLocaleLowerCase();
+            const matchingTerms = promptTerms.filter(term => metadataText.includes(term));
+            if (matchingTerms.length > 0) {
+                score += Math.min(18, matchingTerms.length * 3);
+                reasons.push(`Prompt relevance metadata: ${matchingTerms.join(", ")}`);
+            }
+
             if (wantedStyles.size > 0) {
                 if (matchingStyles.length > 0) {
                     score += Math.min(24, matchingStyles.length * 8);
@@ -94,6 +110,20 @@ export function rankNevermoreModels(
         })
         .filter((match): match is NevermoreModelMatch => match !== null)
         .sort((a, b) => b.score - a.score || a.model.title.localeCompare(b.model.title));
+}
+
+function getPromptTerms(prompt: string): string[] {
+    const stopWords = new Set([
+        "about", "after", "also", "among", "beautiful", "being", "could",
+        "from", "have", "into", "just", "more", "most", "over", "that",
+        "their", "them", "there", "these", "they", "this", "very", "with",
+        "without", "your",
+    ]);
+    return [...new Set(
+        normalize(prompt)
+            .split(/[^a-z0-9]+/)
+            .filter(term => term.length >= 4 && !stopWords.has(term))
+    )];
 }
 
 function normalize(value: string): string {
