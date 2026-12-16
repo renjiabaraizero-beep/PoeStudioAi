@@ -228,8 +228,9 @@ export const useGeneratorStore = defineStore("generator", () => {
         return !isInpaintingModel(name) && name !== "pix2pix" && name !== "Stable Diffusion 2 Depth";
     };
     /**
-     * NEVERMORE ranks the live Horde catalog for the current task. Worker count is
-     * only a capacity tie-breaker, never treated as an image-quality score.
+     * NEVERMORE ranks task compatibility and live model capacity separately.
+     * Horde-wide worker totals are not useful for a specific model: prefer models
+     * with online compatible workers, shorter model queues, and lower ETAs.
      */
     const nevermoreModelMatches = computed(() => {
         const task = generatorType.value === "Inpainting"
@@ -248,6 +249,9 @@ export const useGeneratorStore = defineStore("generator", () => {
                 return {
                     name: model.value,
                     count: metadata?.count || 0,
+                    queued: metadata?.queued ?? 0,
+                    eta: metadata?.eta ?? Number.POSITIVE_INFINITY,
+                    performance: metadata?.performance ?? 0,
                     style: metadata?.style,
                     type: metadata?.type,
                     description: metadata?.description,
@@ -265,10 +269,30 @@ export const useGeneratorStore = defineStore("generator", () => {
             styleTags: requestedStyles,
             referenceResourceIds: currentImageProps.value.sourceImage ? ["active-reference"] : undefined,
         }, catalog).sort((a, b) => {
-            if (b.score !== a.score) return b.score - a.score;
-            const aCount = activeModels.find(model => model.name === a.model.id)?.count || 0;
-            const bCount = activeModels.find(model => model.name === b.model.id)?.count || 0;
-            return bCount - aCount || a.model.title.localeCompare(b.model.title);
+            const aStatus = activeModels.find(model => model.name === a.model.id);
+            const bStatus = activeModels.find(model => model.name === b.model.id);
+            const aWorkers = aStatus?.count || 0;
+            const bWorkers = bStatus?.count || 0;
+
+            // Never recommend an offline model ahead of one with live workers.
+            if ((aWorkers > 0) !== (bWorkers > 0)) return aWorkers > 0 ? -1 : 1;
+
+            const capacityScore = (status: typeof aStatus) => {
+                if (!status || !status.count) return -100;
+                const workers = Math.min(18, Math.log2(status.count + 1) * 6);
+                const queuePenalty = Math.min(24, Math.log1p(status.queued || 0) * 4);
+                const etaPenalty = Number.isFinite(status.eta)
+                    ? Math.min(30, Math.max(0, status.eta || 0) / 60 * 6)
+                    : 30;
+                const speedBonus = status.performance && status.performance > 0
+                    ? Math.min(6, Math.log1p(status.performance) * 2)
+                    : 0;
+                return workers - queuePenalty - etaPenalty + speedBonus;
+            };
+
+            const capacityDifference = capacityScore(bStatus) - capacityScore(aStatus);
+            if (Math.abs(capacityDifference) > 0.5) return capacityDifference;
+            return b.score - a.score || a.model.title.localeCompare(b.model.title);
         });
     });
 
@@ -1227,7 +1251,10 @@ export const useGeneratorStore = defineStore("generator", () => {
         if (!validateResponse(response, resJSON, 200, "Failed to get available models")) return;
         resJSON.sort((a, b) => (b.count as number) - (a.count as number));
         availableModels.value = [
-            ...resJSON.map(el => ({ value: el.name as string, label: `${el.name} (${el.count})` })),
+            ...resJSON.map(el => ({
+                value: el.name as string,
+                label: `${el.name} · ${el.count || 0} workers · ${el.queued || 0} queued · ETA ${Number.isFinite(el.eta) ? `${Math.ceil((el.eta || 0) / 60)}m` : "unknown"}`,
+            })),
             { value: "Random!", label: "Random!" },
             { value: "All Models!", label: "All Models!" },
         ];
