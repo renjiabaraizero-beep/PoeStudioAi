@@ -32,6 +32,17 @@ Imagine is the first implementation target. Before Horde is reintroduced, establ
 
 Imagine is a server, not a compute network. It needs a machine, model files, memory, and CPU/GPU time. It cannot provide free hosted inference by itself.
 
+#### Zero-cost compute feasibility check
+
+The first research pass found no verified always-on, unlimited, zero-cost GPU host suitable for production:
+
+- Kaggle documents free notebook GPU access, but availability is queued/limited and GPU use is quota-bound (its current GPU guidance describes a weekly quota). Notebook sessions are temporary. This could be investigated as a one-off engineering test of Imagine, not treated as NEVERMORE's permanent backend.
+- Google Colab's own FAQ says free GPU access is restricted, resources are not guaranteed or unlimited, and free runtimes run for at most 12 hours depending on availability and usage. It is not a dependable always-on API host.
+- Hugging Face Spaces documents free CPU Basic hardware, but it is only 2 vCPU/16 GB RAM and sleeps when unused; GPU hardware is priced. Its free CPU tier is not yet demonstrated to run diffusion at a usable speed.
+
+Do not build production routing around any of these notebook or sleeping free tiers. They may be useful for bounded experiments only, after confirming account access and current terms. A free compute quota is not an unlimited service, and a temporary notebook must never be represented as always available.
+
+
 The upstream Imagine repository is AGPL-3.0 licensed. NEVERMORE is MIT-licensed. Do not copy or merge Imagine source code into NEVERMORE unless the project explicitly accepts the AGPL obligations. Reimplementing a compatible adapter from documented behavior is the safer initial route. Review the exact license and API before any code reuse.
 
 ## The new combined engine
