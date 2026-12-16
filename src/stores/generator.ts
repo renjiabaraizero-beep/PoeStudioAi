@@ -212,6 +212,14 @@ export const useGeneratorStore = defineStore("generator", () => {
         return selectedModelData.value?.description || "Not Found!";
     })
     const selectedModel = ref("");
+    const selectedModelManuallyChosen = ref(false);
+    const selectedModelChoice = computed({
+        get: () => selectedModel.value,
+        set: (value: string) => {
+            selectedModelManuallyChosen.value = true;
+            selectedModel.value = value;
+        },
+    });
     const selectedModelData = computed<IModelData>(() => modelsData.value.find(el => el.name === selectedModel.value) || {});
     const isInpaintingModel = (name: string) => {
         const metadata = modelsData.value.find(model => model.name === name);
@@ -242,7 +250,8 @@ export const useGeneratorStore = defineStore("generator", () => {
             .filter(model =>
                 model.value !== "Random!" &&
                 model.value !== "All Models!" &&
-                isModelAllowedForGenerator(model.value)
+                isModelAllowedForGenerator(model.value) &&
+                (modelsData.value.find(item => item.name === model.value)?.count || 0) > 0
             )
             .map(model => {
                 const metadata = modelsData.value.find(item => item.name === model.value);
@@ -495,6 +504,7 @@ export const useGeneratorStore = defineStore("generator", () => {
      * Resets the generator store to its default state
      * */ 
     function resetStore()  {
+        selectedModelManuallyChosen.value = false;
         params.value = getDefaultStore();
         inpainting.value = getDefaultImageProps();
         img2img.value = getDefaultImageProps();
@@ -528,9 +538,13 @@ export const useGeneratorStore = defineStore("generator", () => {
         const { sourceImage, maskImage, sourceProcessing } = getImageProps(type);
         
         let model = [selectedModel.value];
-        const realModels = filteredAvailableModels.value.filter(el => el.value !== "Random!" && el.value !== "All Models!");
+        const realModels = filteredAvailableModels.value.filter(el =>
+            el.value !== "Random!" &&
+            el.value !== "All Models!" &&
+            (modelsData.value.find(item => item.name === el.value)?.count || 0) > 0
+        );
         if (realModels.length === 0) {
-            return generationFailed("No active image models are currently available for this generation type. Refresh the model list and try again.");
+            return generationFailed("No compatible Stable Horde workers are online for this task right now. NEVERMORE has not submitted a request. Try again when a compatible worker appears.");
         }
         if (selectedModel.value === "Random!") {
             model = [realModels[Math.floor(Math.random() * realModels.length)].value];
@@ -812,6 +826,11 @@ export const useGeneratorStore = defineStore("generator", () => {
         const onGeneratorPage = router.currentRoute.value.fullPath === "/";
 
         // TODO: video notification
+        const failedRequests = queue.value.filter(item => item.failed).length;
+        if (outputs.value.length === 0 && failedRequests > 0) {
+            uiStore.raiseError(`Stable Horde finished without returning an image. ${failedRequests} request(s) failed. Check the submission error above and the selected model's live queue before retrying.`, false);
+        }
+
         if (outputs.value.length > 0 && ((onGeneratorPage && !validGeneratorTypes.includes(generatorType.value)) || !onGeneratorPage)) {
             uiStore.showGeneratorBadge = true;
             const notification = ElNotification({
@@ -1287,6 +1306,12 @@ export const useGeneratorStore = defineStore("generator", () => {
             };
         });
         modelsData.value = newStuff;
+        // Keep following the live NEVERMORE recommendation until the user picks a model.
+        // A previously selected model can remain online while its queue becomes unusable.
+        if (!selectedModelManuallyChosen.value) {
+            const recommendedModel = nevermoreModelMatches.value[0]?.model.id;
+            if (recommendedModel) selectedModel.value = recommendedModel;
+        }
         } catch (error) {
             useUIStore().raiseWarning(`Could not refresh available models: ${error instanceof Error ? error.message : String(error)}`, true);
         }
@@ -1363,6 +1388,7 @@ export const useGeneratorStore = defineStore("generator", () => {
         postProcessors,
         availableModels,
         selectedModel,
+        selectedModelChoice,
         multiSelect,
         negativePrompt,
         generating,

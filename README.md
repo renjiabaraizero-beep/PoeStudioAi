@@ -8,9 +8,13 @@ Generation is provided through [Stable Horde](https://stablehorde.net/), a crowd
 
 - Text-to-image generation
 - Image-to-image workflows and inpainting
-- NEVERMORE model recommendations based on task compatibility and available model metadata
+- NEVERMORE model recommendations based on task compatibility and live worker capacity
+- Automatic selection of the best-ranked compatible model with online workers; manual model choices are respected
+- No generation request is submitted when no compatible model has online workers
+- Live model status is refreshed every 30 seconds; a queued request still depends on volunteer worker availability and can take time
 - Explanations and warnings for model recommendations
-- Configurable generation settings, including resolution, batch size, and NSFW setting
+- Simplified optional settings for negative prompts, seeds, model overrides, post-processing, and NSFW handling
+- Conservative 576×576 default generation size with no size controls in the everyday interface
 - Multiple Stable Diffusion models, depending on available workers
 - Image gallery with favorites, downloads, sharing, and deletion
 - Reuse generation settings and send gallery images back into image workflows

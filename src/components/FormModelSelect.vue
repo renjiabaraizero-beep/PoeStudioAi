@@ -22,7 +22,7 @@ const store = useGeneratorStore();
         v-if="store.multiSelect.model.enabled"
         class="multi-model-select"
     />
-    <form-select label="Model" prop="model" v-model="store.selectedModel" :options="store.filteredAvailableModels" filterable v-else>
+    <form-select label="Model" prop="model" :options="store.filteredAvailableModels" v-model="store.selectedModelChoice" filterable v-else>
         <template #label>
             <div style="display: flex; align-items: center; width: 100%">
                 <div style="margin-right: 5px">Model</div>
