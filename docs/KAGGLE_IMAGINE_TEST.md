@@ -14,7 +14,7 @@ Do not enable paid add-ons or attach a billable Google Cloud project. Stop the G
 
 ## Notebook
 
-Open `experiments/kaggle_imagine_gpu_test.ipynb` in Kaggle using the notebook import/upload flow. In Notebook Settings, select an available **free GPU** accelerator, then run the notebook from the top.
+Open `experiments/kaggle_imagine_gpu_test.ipynb` in Kaggle using the notebook import/upload flow. In Notebook Settings / Session options, turn **Internet** on and select an available **free GPU** accelerator, then run the notebook from the top. Kaggle says GPU availability can be queued. If the GPU option is missing, Kaggle may require phone verification for accelerator access.
 
 The notebook:
 1. Verifies that CUDA is available and reports the actual GPU.
