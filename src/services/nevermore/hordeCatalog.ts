@@ -21,7 +21,8 @@ export function buildHordeModelCatalog(models: HordeCatalogEntry[]): NevermoreMo
         .filter(model => Boolean(model.name))
         .map(model => {
             const name = model.name;
-            const isInpainting = name.toLowerCase().includes("inpainting");
+            const modelType = (model.type || "").toLowerCase();
+            const isInpainting = name.toLowerCase().includes("inpainting") || modelType.includes("inpainting");
             const tasks: NevermoreTask[] = isInpainting
                 ? ["inpainting"]
                 : ["text-to-image", "image-to-image"];
