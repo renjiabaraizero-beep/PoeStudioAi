@@ -94,7 +94,7 @@ export function rankNevermoreModels(
                 return null;
             }
             if (model.provenance.licenseStatus === "unknown") {
-                warnings.push("Usage license is unknown; verify before using or redistributing outputs.");
+                warnings.push("The model license is unknown; verify the upstream model terms before use or redistribution.");
                 score -= 5;
             } else if (model.provenance.licenseStatus === "restricted") {
                 warnings.push("The source records usage restrictions.");
