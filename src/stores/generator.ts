@@ -490,6 +490,12 @@ export const useGeneratorStore = defineStore("generator", () => {
             if (multi.enabled && multi.selected.length === 0) return generationFailed(multi.noneMessage);
         }
 
+        if (!canGenerate.value) {
+            return generationFailed(
+                "This request exceeds Stable Horde's current free-request limits. Keep each image dimension at 576 px or less and the sampler workload at 50 first-order-equivalent steps or less, or use an account with enough kudos."
+            );
+        }
+
         const canvasStore = useCanvasStore();
         const optionsStore = useOptionsStore();
         const uiStore = useUIStore();
