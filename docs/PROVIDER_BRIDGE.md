@@ -60,6 +60,14 @@ Each provider adapter should implement the same lifecycle:
 
 NEVERMORE must not impose a global 576×576 ceiling. That value was a workaround for the previous anonymous Horde request path, not a permanent product limit.
 
+#### Current code audit (December 16, 2026)
+
+The current generator store still sets its default request to 576×576. It also contains a separate anonymous-request guard: requests above 576 pixels on either side, or above 50 first-order-equivalent steps, are allowed only when the user's Horde kudos balance covers the calculated cost. The user has explicitly prohibited paid credits, tokens, or buying kudos, so NEVERMORE must never use that path as a workaround.
+
+The generated Horde API types advertise width and height from 64 to 3072 pixels. That schema maximum is not a promise that an anonymous request is eligible: the actual request can still be rejected by Horde's kudos/work-budget rules or by the available worker pool. The current app's `maxDimensions` value is also an input-validation ceiling (1024 by default, 3072 when the legacy larger-values preference is enabled), not proof of free provider capacity.
+
+Therefore, simply changing the default from 576 to 768 would make the present anonymous Horde path fail more often, not remove the real constraint. Keep the current safe default while Imagine is being made independently operational. Once a verified no-cost provider can accept larger jobs, move dimension selection into the provider-aware coordinator and remove the legacy 576 anonymous-Horde bypass as a global product restriction. Do not ask the user to buy kudos, enable a paid allowance, or switch to a metered service.
+
 - Do not add a manual image-size selector to the simplified studio UI. The user wants prompt-first generation with provider complexity kept behind the scenes.
 - Each provider must report its supported width, height, aspect ratios, and any total-pixel or sampler-work constraints through its capabilities.
 - NEVERMORE should choose dimensions automatically from the requested composition and the selected provider's actual capabilities. Preserve portrait, landscape, and square intent where supported.
