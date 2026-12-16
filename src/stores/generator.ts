@@ -688,9 +688,16 @@ export const useGeneratorStore = defineStore("generator", () => {
                 }
 
                 if (status.is_possible === false) {
-                    // Model worker counts can go stale between the model refresh and Horde's
-                    // dispatch check. Cancel this impossible job and try the next ranked,
-                    // currently-online compatible model once each before giving up.
+                    // Horde availability is transient. A queued request may briefly report
+                    // is_possible=false while workers change state; never cancel on the first
+                    // negative poll. Keep the live request for up to 12 polls (~60 seconds).
+                    queuedImage.impossiblePolls = (queuedImage.impossiblePolls || 0) + 1;
+                    if (queuedImage.impossiblePolls < 12 || (status.processing || 0) > 0) {
+                        queuedImage.waitData = status;
+                        return;
+                    }
+
+                    // Only after the grace period, refresh capacity and try another model.
                     const attempted = queuedImage.fallbackAttempted || [...(queuedImage.models || [])];
                     await updateAvailableModels();
                     const fallback = nevermoreModelMatches.value.find(match =>
@@ -704,6 +711,7 @@ export const useGeneratorStore = defineStore("generator", () => {
                         queuedImage.models = [fallback.model.id];
                         queuedImage.jobId = "";
                         queuedImage.waitData = undefined;
+                        queuedImage.impossiblePolls = 0;
                         useUIStore().raiseWarning(
                             `That model has no eligible workers. NEVERMORE is retrying with ${fallback.model.id}.`,
                             true
