@@ -821,6 +821,11 @@ export const useGeneratorStore = defineStore("generator", () => {
         const onGeneratorPage = router.currentRoute.value.fullPath === "/";
 
         // TODO: video notification
+        const failedRequests = queue.value.filter(item => item.failed).length;
+        if (outputs.value.length === 0 && failedRequests > 0) {
+            uiStore.raiseError(`Stable Horde finished without returning an image. ${failedRequests} request(s) failed. Check the submission error above and the selected model's live queue before retrying.`, false);
+        }
+
         if (outputs.value.length > 0 && ((onGeneratorPage && !validGeneratorTypes.includes(generatorType.value)) || !onGeneratorPage)) {
             uiStore.showGeneratorBadge = true;
             const notification = ElNotification({
