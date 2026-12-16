@@ -212,6 +212,14 @@ export const useGeneratorStore = defineStore("generator", () => {
         return selectedModelData.value?.description || "Not Found!";
     })
     const selectedModel = ref("");
+    const selectedModelManuallyChosen = ref(false);
+    const selectedModelChoice = computed({
+        get: () => selectedModel.value,
+        set: (value: string) => {
+            selectedModelManuallyChosen.value = true;
+            selectedModel.value = value;
+        },
+    });
     const selectedModelData = computed<IModelData>(() => modelsData.value.find(el => el.name === selectedModel.value) || {});
     const isInpaintingModel = (name: string) => {
         const metadata = modelsData.value.find(model => model.name === name);
@@ -495,6 +503,7 @@ export const useGeneratorStore = defineStore("generator", () => {
      * Resets the generator store to its default state
      * */ 
     function resetStore()  {
+        selectedModelManuallyChosen.value = false;
         params.value = getDefaultStore();
         inpainting.value = getDefaultImageProps();
         img2img.value = getDefaultImageProps();
@@ -1287,6 +1296,12 @@ export const useGeneratorStore = defineStore("generator", () => {
             };
         });
         modelsData.value = newStuff;
+        // Keep following the live NEVERMORE recommendation until the user picks a model.
+        // A previously selected model can remain online while its queue becomes unusable.
+        if (!selectedModelManuallyChosen.value) {
+            const recommendedModel = nevermoreModelMatches.value[0]?.model.id;
+            if (recommendedModel) selectedModel.value = recommendedModel;
+        }
         } catch (error) {
             useUIStore().raiseWarning(`Could not refresh available models: ${error instanceof Error ? error.message : String(error)}`, true);
         }
@@ -1363,6 +1378,7 @@ export const useGeneratorStore = defineStore("generator", () => {
         postProcessors,
         availableModels,
         selectedModel,
+        selectedModelChoice,
         multiSelect,
         negativePrompt,
         generating,
