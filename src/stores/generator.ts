@@ -245,6 +245,7 @@ export const useGeneratorStore = defineStore("generator", () => {
             negativePrompt: negativePrompt.value || undefined,
             task,
             styleTags: requestedStyles,
+            referenceResourceIds: currentImageProps.value.sourceImage ? ["active-reference"] : undefined,
         }, catalog).sort((a, b) => {
             if (b.score !== a.score) return b.score - a.score;
             const aCount = activeModels.find(model => model.name === a.model.id)?.count || 0;
