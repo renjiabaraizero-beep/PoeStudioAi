@@ -611,7 +611,8 @@ export const useGeneratorStore = defineStore("generator", () => {
                                                     workers: optionsStore.useWorker === "None" ? undefined : [optionsStore.useWorker],
                                                     models: [currentModel],
                                                     shared: useOptionsStore().shareWithLaion === "Enabled",
-                                                    r2: true,
+                                                    // Keep image bytes in the API response. Browser-side fetching of R2 URLs can fail CORS.
+                                                    r2: false,
                                                 });
                                             }
                                         }
