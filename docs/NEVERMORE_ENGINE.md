@@ -55,7 +55,7 @@ NEVERMORE is the art-intelligence layer behind the NEVERMORE image studio. Stabl
 - The public model reference does not establish the license for every model.
 - No end-to-end generation test has been run from this branch in a live browser session.
 - Stable Horde queue times and worker availability remain external dependencies.
-- The 768×768 default is a general starting point, not a guarantee that every worker/model combination accepts every setting.
+- The 576×576 default is chosen to fit the current anonymous Stable Horde resolution limit. Larger dimensions or sampler workloads may require an upfront kudos balance; the client preflight mirrors the 576-pixel per-side and 50 first-order-equivalent-step limits.
 
 ## Success criteria
 
