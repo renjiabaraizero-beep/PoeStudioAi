@@ -236,10 +236,15 @@ export const useGeneratorStore = defineStore("generator", () => {
                 };
             });
         const catalog = buildHordeModelCatalog(activeModels);
+        const promptText = prompt.value.toLocaleLowerCase();
+        const requestedStyles = [...new Set(catalog
+            .flatMap(model => model.capability.styles || [])
+            .filter(style => style.length > 2 && promptText.includes(style.toLocaleLowerCase())))];
         return rankNevermoreModels({
             prompt: prompt.value,
             negativePrompt: negativePrompt.value || undefined,
             task,
+            styleTags: requestedStyles,
         }, catalog).sort((a, b) => {
             if (b.score !== a.score) return b.score - a.score;
             const aCount = activeModels.find(model => model.name === a.model.id)?.count || 0;
@@ -264,8 +269,17 @@ export const useGeneratorStore = defineStore("generator", () => {
             (ranking.get(a.value) ?? Number.MAX_SAFE_INTEGER) -
             (ranking.get(b.value) ?? Number.MAX_SAFE_INTEGER)
         );
-        if (filtered.length > 0 && !filtered.find(el => el.value === selectedModel.value)) {
-            selectedModel.value = filtered[0].value;
+        const compatibleModels = filtered.filter(el => el.value !== "Random!" && el.value !== "All Models!");
+        if (
+            compatibleModels.length > 0 &&
+            !compatibleModels.some(el => el.value === selectedModel.value) &&
+            selectedModel.value !== "Random!" &&
+            selectedModel.value !== "All Models!"
+        ) {
+            selectedModel.value = compatibleModels[0].value;
+        }
+        if (compatibleModels.length > 0 && nevermoreModelMatches.value[0]?.model.id === filtered[0]?.value) {
+            filtered[0] = { ...filtered[0], label: `NEVERMORE pick · ${filtered[0].label}` };
         }
         if (multiSelect.value.model.enabled) {
             filtered = filtered.filter(el => el.value !== "Random!" && el.value !== "All Models!");
