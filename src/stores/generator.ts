@@ -21,7 +21,7 @@ function getDefaultStore() {
     return <ModelGenerationInputStable>{
         steps: 30,
         n: 1,
-        sampler_name: "k_dpmpp_2m",
+        sampler_name: "k_euler",
         width: 768,  // keep dimensions divisible by 64 for worker compatibility
         height: 768,
         cfg_scale: 6.5,
