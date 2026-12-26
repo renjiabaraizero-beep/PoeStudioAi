@@ -1,6 +1,6 @@
 /**
- * Shared contracts for NEVERMORE's internet-connected art intelligence layer.
- * Keep provider and catalog metadata separate from the Stable Horde API types.
+ * Shared contracts for NEVERMORE's art-intelligence and generation layers.
+ * Keep provider metadata separate from provider-specific API types.
  */
 
 export type NevermoreResourceKind = "model" | "style" | "reference" | "documentation";
@@ -68,10 +68,85 @@ export interface NevermoreModelMatch {
     warnings: string[];
 }
 
-/** Provider-neutral boundary. A provider adapter translates this into its own API. */
+/** A provider must prove it can satisfy the request without paid credits or metered usage. */
+export type NevermoreCostPolicy = "zero-cost" | "metered" | "unknown";
+
+export interface NevermoreProviderAvailability {
+    available: boolean;
+    costPolicy: NevermoreCostPolicy;
+    detail?: string;
+}
+
+export interface NevermoreProviderCapabilities {
+    tasks: NevermoreTask[];
+    maxWidth?: number;
+    maxHeight?: number;
+    maxPixels?: number;
+    supportsNegativePrompt: boolean;
+    supportsNSFW: boolean;
+    supportsImageGuidance: boolean;
+    supportsCancellation: boolean;
+}
+
+/** Internal normalized request. The studio UI does not expose provider controls. */
+export interface NevermoreProviderRequest {
+    requestId: string;
+    prompt: string;
+    negativePrompt?: string;
+    task: NevermoreTask;
+    nsfw: boolean;
+    width: number;
+    height: number;
+    modelId?: string;
+    sourceImage?: string;
+}
+
+export interface NevermoreProviderSubmission {
+    providerJobId: string;
+    submittedAt: string;
+}
+
+export type NevermoreProviderJobState =
+    | "queued"
+    | "processing"
+    | "completed"
+    | "failed"
+    | "cancelled";
+
+export interface NevermoreProviderJobStatus {
+    state: NevermoreProviderJobState;
+    progress?: number;
+    queuePosition?: number;
+    etaSeconds?: number;
+    error?: string;
+}
+
+export interface NevermoreProviderImage {
+    /** A data URL containing the returned image bytes, not a remote URL. */
+    dataUrl: string;
+    mimeType: string;
+    width: number;
+    height: number;
+    modelId?: string;
+    seed?: string;
+}
+
+export interface NevermoreProviderResult {
+    images: NevermoreProviderImage[];
+    completedAt: string;
+}
+
+/**
+ * Provider-neutral lifecycle. submit() is called once per attempt; retries and
+ * fallback decisions belong to NEVERMORE's coordinator, not an adapter.
+ */
 export interface NevermoreGenerationProvider {
     id: string;
     displayName: string;
-    capabilities: NevermoreTask[];
-    availability(): Promise<{ available: boolean; detail?: string }>;
+    availability(): Promise<NevermoreProviderAvailability>;
+    getCapabilities(): Promise<NevermoreProviderCapabilities>;
+    submit(request: NevermoreProviderRequest): Promise<NevermoreProviderSubmission>;
+    getStatus(providerJobId: string): Promise<NevermoreProviderJobStatus>;
+    getResult(providerJobId: string): Promise<NevermoreProviderResult>;
+    cancel(providerJobId: string): Promise<boolean>;
 }
