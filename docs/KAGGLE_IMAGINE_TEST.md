@@ -47,3 +47,34 @@ A notebook setup, package install, or server startup is **not** a pass. The test
 ### Python 3.13 dependency note
 
 The dependency cell is configured for Kaggle's Python 3.13 runtime. It pins Diffusers 0.30.3, Transformers 4.49.0, Tokenizers 0.21.0, and Accelerate 0.34.2, but intentionally does not pin `huggingface_hub`; pip resolves a version satisfying both Diffusers and Transformers. `--only-binary=tokenizers` prevents pip from attempting a local Rust build. The cell verifies that the preinstalled CUDA PyTorch version is unchanged. If Kaggle changes its Python or CUDA image, re-run the notebook validation before treating the experiment as reproducible.
+
+
+## Ordered model bake-off
+
+A separate notebook, `experiments/kaggle_model_bakeoff.ipynb`, tests the requested models in this order before any NEVERMORE architecture change:
+
+1. Qwen-Image-2.1: text-to-image plus an instruction-following edit.
+2. Chroma1-HD: independent text-to-image.
+3. FLUX.2 Klein 4B: text-to-image plus an edit.
+4. FLUX.1 Schnell: text-to-image.
+
+The bake-off records model load time, generation time, total time, observed peak GPU memory, CUDA peak allocated/reserved memory, output file size, and actual decoded image dimensions. It uses a shared prompt, seed, and 768×768 target for comparable baseline outputs. Each pipeline is unloaded before the next model. A failed run is recorded rather than counted as a pass. Visual quality is assessed from the resulting PNGs, not inferred from speed or vendor claims.
+
+### Licensing checkpoint
+
+- Qwen-Image-2.1 is marked `qwen-research` and the model card identifies the Qwen Research License Agreement. Treat this as **not cleared for public deployment** until the actual agreement is reviewed for the intended use and distribution.
+- Chroma1-HD is listed under Apache 2.0 by its model publisher.
+- FLUX.2 Klein 4B is listed under Apache 2.0 by Black Forest Labs.
+- FLUX.1 Schnell is listed under Apache 2.0 by Black Forest Labs.
+
+These are model-weight license labels, not a complete legal review of training data, dependencies, output rights, or service obligations. Review the actual license texts and any separate component licenses before public deployment.
+
+Official model references:
+- Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
+- Chroma1-HD: https://huggingface.co/lodestones/Chroma1-HD
+- FLUX.2 Klein 4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- FLUX.1 Schnell: https://huggingface.co/black-forest-labs/FLUX.1-schnell
+
+### Raven evaluation principle
+
+Do not hardwire NEVERMORE to one generator. Keep model selection provider-neutral. Raven should retain per-model measurements and failure reasons, then score models against the current task (quality, instruction adherence, latency, memory, dimensions, availability, and license eligibility). Licensing is a hard eligibility gate, not a performance score. Raven may recommend or route to the best eligible model, but must not rewrite the user's prompt silently.
