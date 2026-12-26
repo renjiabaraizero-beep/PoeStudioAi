@@ -19,7 +19,7 @@ Open `experiments/kaggle_imagine_gpu_test.ipynb` in Kaggle using the notebook im
 The notebook:
 1. Verifies that CUDA is available and reports the actual GPU.
 2. Creates its temporary workspace and clones the archived Imagine repository without modifying it.
-3. Installs Diffusers and OmegaConf dependencies while checking that Kaggle's CUDA-enabled PyTorch remains intact.
+3. Installs a Python 3.13-compatible Diffusers/Transformers stack using a prebuilt Tokenizers wheel, lets pip resolve a compatible Hugging Face Hub version, and checks that Kaggle's CUDA-enabled PyTorch remains intact.
 4. Downloads the 2.13 GB DreamShaper 8 LCM checkpoint from Hugging Face.
 5. Starts Imagine on localhost only.
 6. Calls Imagine's HTTP `/generate` endpoint.
@@ -42,3 +42,8 @@ Download the PNG files and `nevermore-imagine-kaggle-results.json` from the Kagg
 ## Pass criteria
 
 A notebook setup, package install, or server startup is **not** a pass. The test passes only if Imagine returns a decodable PNG through its HTTP API and the notebook verifies its actual pixel dimensions. The 768×768 attempt is recorded separately so a memory failure there does not erase a successful 768×512 result.
+
+
+### Python 3.13 dependency note
+
+The dependency cell is configured for Kaggle's Python 3.13 runtime. It pins Diffusers 0.30.3, Transformers 4.49.0, Tokenizers 0.21.0, and Accelerate 0.34.2, but intentionally does not pin `huggingface_hub`; pip resolves a version satisfying both Diffusers and Transformers. `--only-binary=tokenizers` prevents pip from attempting a local Rust build. The cell verifies that the preinstalled CUDA PyTorch version is unchanged. If Kaggle changes its Python or CUDA image, re-run the notebook validation before treating the experiment as reproducible.
