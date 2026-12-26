@@ -18,8 +18,8 @@ Open `experiments/kaggle_imagine_gpu_test.ipynb` in Kaggle using the notebook im
 
 The notebook:
 1. Verifies that CUDA is available and reports the actual GPU.
-2. Installs Diffusers dependencies while preserving Kaggle's CUDA-enabled PyTorch.
-3. Clones the archived Imagine repository without modifying it.
+2. Creates its temporary workspace and clones the archived Imagine repository without modifying it.
+3. Installs Diffusers dependencies while preserving Kaggle's CUDA-enabled PyTorch.
 4. Downloads the 2.13 GB DreamShaper 8 LCM checkpoint from Hugging Face.
 5. Starts Imagine on localhost only.
 6. Calls Imagine's HTTP `/generate` endpoint.
@@ -32,7 +32,7 @@ Download the PNG files and `nevermore-imagine-kaggle-results.json` from the Kagg
 ## Important technical findings
 
 - Do **not** run Imagine's upstream `build.sh` for this test. It explicitly installs CPU-only PyTorch, which would defeat the Kaggle GPU.
-- The notebook runs Imagine's Python source directly against Kaggle's existing CUDA PyTorch. Imagine forces Hugging Face offline mode when its server module loads, so the notebook downloads the model's small configuration files before starting the server. It then applies two local-only compatibility patches in the temporary copy: pass that cached config directory explicitly to `from_single_file`, skip loading unused safety-checker weights (the upstream server disables the checker immediately after loading anyway), and register Diffusers' LCM scheduler because the selected LCM checkpoint expects it and upstream Imagine does not list it. These patches do not alter the upstream repository or NEVERMORE production code.
+- The notebook runs Imagine's Python source directly against Kaggle's existing CUDA PyTorch. It creates the workspace and clones Imagine before installing the model. Imagine forces Hugging Face offline mode when its server module loads, so the notebook downloads the model's small configuration files before starting the server. It then applies temporary, local-only compatibility patches: pass that cached config directory explicitly to `from_single_file`, skip loading unused safety-checker weights (the upstream server disables the checker immediately after loading anyway), register Diffusers' LCM scheduler because the selected LCM checkpoint expects it and upstream Imagine does not list it, and correct an upstream txt2img call that passes img2img-only arguments to the text-to-image pipeline. These patches do not alter the upstream repository or NEVERMORE production code.
 - Imagine loads the model pipeline from the checkpoint on each generation request. This may add significant startup time.
 - The upstream server disables its Diffusers safety checker and its HTTP server has no authentication. The notebook binds it to `127.0.0.1` only. Do not expose this server publicly.
 - The test checkpoint is [Lykon/dreamshaper-8-lcm](https://huggingface.co/Lykon/dreamshaper-8-lcm), licensed CreativeML OpenRAIL-M. Review the model card and license before use.
