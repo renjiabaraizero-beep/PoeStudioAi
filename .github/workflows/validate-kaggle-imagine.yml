@@ -53,6 +53,7 @@ jobs:
               "2ea19a004404637c41f87e9ce1104c57f8c75a50",
               "omegaconf==2.3.0",
               "torch.cuda.is_available()",
+              "'callback_steps': stream if stream is not None else 1",
               "bytes([137, 80, 78, 71, 13, 10, 26, 10])",
               "generate_and_measure(768, 512",
               "generate_and_measure(768, 768",
