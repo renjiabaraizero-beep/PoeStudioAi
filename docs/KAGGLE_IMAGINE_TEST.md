@@ -46,8 +46,7 @@ A notebook setup, package install, or server startup is **not** a pass. The test
 
 ### Python 3.13 dependency note
 
-The dependency cell is configured for Kaggle's Python 3.13 runtime. It pins Diffusers 0.30.3, Transformers 4.49.0, `huggingface_hub` 0.26.5, Tokenizers 0.21.0, and Accelerate 0.34.2. The explicit Hub pin fixes the reported resolver conflict: Transformers 4.49.0 requires `huggingface_hub>=0.26.0`, so 0.25.2 cannot be installed alongside it. `--only-binary=tokenizers` prevents pip from attempting a local Rust build. The cell verifies that the preinstalled CUDA PyTorch version is unchanged. If Kaggle changes its Python or CUDA image, re-run the notebook validation before treating the experiment as reproducible.
-
+The dependency cell pins Diffusers 0.30.3, Transformers 4.49.0, `huggingface_hub` 0.26.5, Tokenizers 0.21.0, and Accelerate 0.34.2. Transformers 4.49.0 uses the Hub 0.26.x line; Kaggle's preinstalled Gradio and LiteLLM packages can print dependency-conflict warnings because they request a newer Hub version, but the Imagine localhost server does not import those packages. The notebook checks the installed package metadata and detects when the running Kaggle kernel still has an older Hub module loaded in memory. If so, restart the Kaggle session and rerun from the top. `--only-binary=tokenizers` prevents pip from attempting a local Rust build. The cell verifies that Kaggle's CUDA-enabled PyTorch version remains unchanged.
 
 ## Ordered model bake-off
 
