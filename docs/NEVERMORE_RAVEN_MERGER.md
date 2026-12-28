@@ -1,73 +1,91 @@
-# NEVERMORE + RAVEN merger
+# NEVERMORE unified hybrid merger
 
 ## Goal
 
-Combine RAVEN's conversational understanding with NEVERMORE's image-generation
-workflow. The user interacts with one studio. RAVEN interprets the request;
-NEVERMORE executes it and owns the generation lifecycle.
+Build one functioning NEVERMORE generator by integrating Imagine, Stable Horde,
+and RAVEN into a single coordinated program. This is not a provider switcher
+and not two applications joined by a bridge.
 
-## Non-negotiable behavior
+The user interacts with one studio and submits one generation request. The
+internal pipeline coordinates all required stages and returns one result.
 
-- Preserve the exact original user request.
-- Do not add details, styling, props, poses, expressions, lighting, or other
-  content that the user did not request.
-- For a scoped edit, change only the requested part and preserve everything else.
-- Carry explicit exclusions and preservation requirements into the final prompt.
-- Pass the NSFW setting through unchanged. Never infer or silently change it.
-- Ask one concise clarification when an essential detail is ambiguous.
-- Never let an interpreter's confidence score override explicit instructions.
-- Keep the studio interface prompt-first, with the NSFW control and result.
-
-## Responsibilities
+## Unified responsibilities
 
 ### RAVEN: comprehension and observation
 
 - Maintain conversational context for follow-up instructions and corrections.
-- Identify the requested operation and its scope.
-- Extract required details, exclusions, and preservation constraints.
-- Produce a structured interpretation while retaining the verbatim request.
-- Ask for clarification rather than inventing missing details.
-- Observe generation outcomes using operational metadata. Prompt and image
-  content stay out of telemetry by default.
+- Identify requested operation, scope, required details, exclusions, and
+  preservation constraints.
+- Retain the exact original request.
+- Never invent details or silently rewrite the user's intent.
+- Preserve the NSFW setting unchanged.
+- Observe each generation stage using operational metadata.
+- Ask one concise clarification when essential information is missing.
 
-### NEVERMORE: execution
+### NEVERMORE: one generation program
 
-- Validate RAVEN's structured interpretation.
-- Preserve the user's original request and NSFW setting.
-- Select an eligible provider and submit the generation exactly once.
-- Own status, cancellation, retries, result validation, and image delivery.
-- Report failures honestly and return user corrections to RAVEN as context.
+- Own one job lifecycle from interpretation through final delivery.
+- Plan and coordinate Imagine and Stable Horde processing stages internally.
+- Use Imagine for initial synthesis.
+- Integrate supported Stable Horde distributed processing into the same job,
+  including image-guided refinement when appropriate.
+- Pass actual image data between stages; do not assume the two systems share
+  latent state or identical model capabilities.
+- Own cancellation, retries, timeouts, image validation, and delivery.
+- Keep provider selection and stage orchestration out of the user interface.
+- Never claim a hybrid pass completed if one of its required stages failed or
+  was skipped.
 
-## Shared boundary
+## Non-negotiable behavior
 
-The first code slice is `src/services/raven/contracts.ts`. It defines the
-structured interpretation, conversation context, interpreter interface, event
-record, and validation that prevents RAVEN from changing the original request
-or NSFW setting.
+- One application, one generation pipeline, one Generate action, one result.
+- Imagine and Stable Horde are integrated stages, not separate modes.
+- Do not add details, styling, props, poses, expressions, lighting, or other
+  content the user did not request.
+- For a scoped edit, change only the requested part and preserve everything
+  else.
+- Carry explicit exclusions and preservation requirements through every stage.
+- Pass the NSFW setting through unchanged.
+- No paid APIs, token services, subscriptions, rented compute, or hidden billing.
+- Check free runtime and worker availability honestly; neither Colab GPU
+  assignment nor Horde volunteer capacity is guaranteed.
+- Keep the studio interface prompt-first, with the NSFW control and result.
 
-This contract is not itself a natural-language model. A real interpreter
-implementation must be connected before the comprehension feature is live.
+## Current repository findings
+
+- `src/views/GenerateView.vue` calls `useGeneratorStore()`.
+- `src/stores/generator.ts` still contains the Stable Horde submit/status/cancel
+  lifecycle.
+- The Colab Imagine notebook is on branch
+  `nevermore/kaggle-imagine-proof`. It runs Imagine on localhost in a temporary
+  Colab session and validates returned PNGs. It does not itself expose a
+  secured endpoint to the web application.
+- The Imagine GPU proof is user-reported as successful, including 768x512 and
+  768x768 output and a separate NSFW test.
+- The current web application and Colab Imagine runtime have not yet been
+  connected into one end-to-end hybrid job.
+- `src/services/raven/contracts.ts` defines the initial structured
+  interpretation contract. It is not a live natural-language interpreter.
 
 ## Integration sequence
 
-1. Add and validate the RAVEN interpretation contract.
-2. Implement a genuinely available zero-cost interpreter. Do not introduce a
-   paid API, token service, subscription, or rented compute.
-3. Connect the Generate workflow so interpretation happens before generation.
-4. Preserve follow-up context and corrections across turns.
-5. Add local operational event recording and connect the RAVEN status indicator
-   to actual service health.
-6. Route image generation through the shared NEVERMORE provider contract.
-7. Test ordinary requests, scoped edits, exclusions, follow-up corrections,
-   ambiguity, NSFW pass-through, and output adherence.
+1. Connect the free Colab Imagine runtime to NEVERMORE through a secured,
+   temporary backend connection. Do not expose Imagine's unauthenticated
+   localhost API directly.
+2. Refactor the current Horde generation lifecycle into a processing stage
+   owned by the same NEVERMORE job coordinator.
+3. Implement the shared job pipeline and supported image hand-off between
+   Imagine and Horde.
+4. Connect RAVEN interpretation before planning and observation across all
+   stages.
+5. Add explicit free-capacity checks, cancellation, timeout handling, image
+   validation, and truthful partial-failure reporting.
+6. Test prompt fidelity, scoped edits, exclusions, follow-up corrections,
+   NSFW pass-through, PNG decoding, dimensions, and complete hybrid execution.
+7. Deploy only after the end-to-end hybrid test passes.
 
-## Current integration status
+## Branch status
 
-- NEVERMORE generation UI and NSFW test: user-reported passed.
-- Colab T4 image generation: user-reported passed.
-- Current production generator store: still directly coupled to Stable Horde.
-- Colab notebook: tested local Imagine API only; it does not yet expose a
-  secured public endpoint for the Cloudflare-hosted studio.
-- RAVEN interpreter: contract added; model/runtime integration remains pending.
-- The RAVEN bridge indicator must not display connected until a real health
-  check succeeds.
+The merger branch currently contains the initial RAVEN contracts and merger
+notes. The unified Imagine/Horde runtime, live RAVEN interpreter, and secured
+Colab connection are still to be implemented. Production has not been changed.
