@@ -1,0 +1,293 @@
+import type { GenerationInputStable, RequestAsync, RequestStatusCheck, RequestStatusStable } from "@/types/stable_horde";
+
+export interface HybridGenerationRequest {
+    prompt: string;
+    nsfw: boolean;
+    width: number;
+    height: number;
+    imagineModel: string;
+    imagineBaseUrl: string;
+    hordeBaseUrl?: string;
+    hordeApiKey?: string;
+    negativePrompt?: string;
+    imagineSteps?: number;
+    imagineGuidance?: number;
+    imagineSampler?: string;
+    imagineSeed?: string;
+    hordeModel?: string;
+    hordeDenoisingStrength: number;
+    signal?: AbortSignal;
+    onStage?: (stage: HybridStage, detail?: string) => void;
+}
+
+export type HybridStage =
+    | "imagine-synthesis"
+    | "image-handoff"
+    | "horde-refinement"
+    | "validation"
+    | "complete";
+
+export interface HybridGenerationResult {
+    image: Blob;
+    mimeType: string;
+    width: number;
+    height: number;
+    imagineModel: string;
+    hordeModel: string;
+    hordeRequestId: string;
+    stages: HybridStage[];
+}
+
+interface ImagineResponse {
+    status?: string;
+    img?: string;
+    seed?: string | number;
+    error?: string;
+}
+
+interface HordeGeneration {
+    img?: string;
+    model?: string;
+    state?: string;
+    censored?: boolean;
+}
+
+const DEFAULT_HORDE_URL = "https://stablehorde.net";
+
+function abortIfRequested(signal?: AbortSignal): void {
+    if (signal?.aborted) throw new DOMException("Generation cancelled.", "AbortError");
+}
+
+function cleanBase64(value: string): string {
+    return value.replace(/^data:[^,]*,/, "").replace(/\s/g, "");
+}
+
+function decodeBase64(value: string): Uint8Array {
+    const binary = atob(cleanBase64(value));
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+    return bytes;
+}
+
+async function imageToWebp(image: Blob, signal?: AbortSignal): Promise<string> {
+    abortIfRequested(signal);
+    const bitmap = await createImageBitmap(image);
+    try {
+        const canvas = document.createElement("canvas");
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Could not prepare the Imagine image for the Horde refinement stage.");
+        context.drawImage(bitmap, 0, 0);
+        const webp = await new Promise<Blob>((resolve, reject) => {
+            canvas.toBlob(
+                blob => blob ? resolve(blob) : reject(new Error("Could not encode the Imagine image as WebP.")),
+                "image/webp",
+                0.96
+            );
+        });
+        abortIfRequested(signal);
+        const bytes = new Uint8Array(await webp.arrayBuffer());
+        let binary = "";
+        const chunkSize = 0x8000;
+        for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+            binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+        }
+        return btoa(binary);
+    } finally {
+        bitmap.close();
+    }
+}
+
+async function readImagineImage(
+    response: Response,
+    expectedWidth: number,
+    expectedHeight: number
+): Promise<Blob> {
+    if (!response.ok) throw new Error(`Imagine returned HTTP ${response.status}: ${(await response.text()).slice(0, 1200)}`);
+    const body = await response.json() as ImagineResponse;
+    if (body.status !== "final" || !body.img) {
+        throw new Error(body.error || "Imagine did not return a completed image.");
+    }
+    const bytes = decodeBase64(body.img);
+    const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+    if (!signature.every((value, index) => bytes[index] === value)) {
+        throw new Error("Imagine returned data that is not a valid PNG.");
+    }
+    const blob = new Blob([bytes], { type: "image/png" });
+    const bitmap = await createImageBitmap(blob);
+    try {
+        if (bitmap.width !== expectedWidth || bitmap.height !== expectedHeight) {
+            throw new Error(`Imagine returned ${bitmap.width}×${bitmap.height}; expected ${expectedWidth}×${expectedHeight}.`);
+        }
+    } finally {
+        bitmap.close();
+    }
+    return blob;
+}
+
+async function submitHordeRefinement(
+    request: HybridGenerationRequest,
+    sourceImage: string
+): Promise<string> {
+    const baseUrl = (request.hordeBaseUrl || DEFAULT_HORDE_URL).replace(/\/$/, "");
+    const payload: GenerationInputStable = {
+        prompt: request.prompt,
+        nsfw: request.nsfw,
+        censor_nsfw: !request.nsfw,
+        source_image: sourceImage,
+        source_processing: "img2img",
+        models: request.hordeModel ? [request.hordeModel] : undefined,
+        params: {
+            n: 1,
+            width: request.width,
+            height: request.height,
+            steps: 12,
+            cfg_scale: 6.5,
+            sampler_name: "k_euler",
+            denoising_strength: request.hordeDenoisingStrength,
+            karras: true,
+        },
+    };
+    if (request.negativePrompt) payload.params = { ...payload.params, negative_prompt: request.negativePrompt } as typeof payload.params;
+
+    const response = await fetch(`${baseUrl}/api/v2/generate/async`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            apikey: request.hordeApiKey || "0000000000",
+            "Client-Agent": "NEVERMORE:1.0",
+        },
+        body: JSON.stringify(payload),
+        signal: request.signal,
+    });
+    if (!response.ok) {
+        throw new Error(`Stable Horde rejected the refinement stage (HTTP ${response.status}): ${(await response.text()).slice(0, 1200)}`);
+    }
+    const submitted = await response.json() as RequestAsync;
+    if (!submitted.id) throw new Error(submitted.message || "Stable Horde did not return a refinement job ID.");
+    return submitted.id;
+}
+
+async function waitForHordeRefinement(
+    request: HybridGenerationRequest,
+    requestId: string
+): Promise<{ image: Blob; model: string }> {
+    const baseUrl = (request.hordeBaseUrl || DEFAULT_HORDE_URL).replace(/\/$/, "");
+    const headers = { apikey: request.hordeApiKey || "0000000000", "Client-Agent": "NEVERMORE:1.0" };
+    const deadline = Date.now() + 30 * 60 * 1000;
+
+    while (Date.now() < deadline) {
+        abortIfRequested(request.signal);
+        const checkResponse = await fetch(`${baseUrl}/api/v2/generate/check/${encodeURIComponent(requestId)}`, {
+            headers,
+            signal: request.signal,
+        });
+        if (!checkResponse.ok) throw new Error(`Stable Horde status check failed (HTTP ${checkResponse.status}).`);
+        const check = await checkResponse.json() as RequestStatusCheck;
+        request.onStage?.("horde-refinement", check.done ? "Retrieving refined image" : "Waiting for a free Horde worker");
+        if (check.faulted) throw new Error("Stable Horde reported an internal generation fault.");
+        if (check.is_possible === false) {
+            const reason = typeof check.impossible_reason === "string"
+                ? check.impossible_reason
+                : "No currently available free worker can process this image-guided request.";
+            throw new Error(`Stable Horde cannot complete the hybrid refinement: ${reason}`);
+        }
+
+        if (check.done) {
+            const statusResponse = await fetch(`${baseUrl}/api/v2/generate/status/${encodeURIComponent(requestId)}`, {
+                headers,
+                signal: request.signal,
+            });
+            if (!statusResponse.ok) throw new Error(`Stable Horde result retrieval failed (HTTP ${statusResponse.status}).`);
+            const status = await statusResponse.json() as RequestStatusStable;
+            const result = status.generations?.find((generation: HordeGeneration) => Boolean(generation.img));
+            if (!result?.img) throw new Error("Stable Horde completed the request without returning an image.");
+            const bytes = decodeBase64(result.img);
+            const blob = new Blob([bytes], { type: "image/webp" });
+            const bitmap = await createImageBitmap(blob);
+            try {
+                if (bitmap.width !== request.width || bitmap.height !== request.height) {
+                    throw new Error(`Stable Horde returned ${bitmap.width}×${bitmap.height}; expected ${request.width}×${request.height}.`);
+                }
+            } finally {
+                bitmap.close();
+            }
+            return { image: blob, model: result.model || request.hordeModel || "Stable Horde worker model" };
+        }
+        await new Promise<void>((resolve, reject) => {
+            const timer = setTimeout(resolve, Math.max(2000, Math.min((check.wait_time || 5) * 1000, 15000)));
+            request.signal?.addEventListener("abort", () => {
+                clearTimeout(timer);
+                reject(new DOMException("Generation cancelled.", "AbortError"));
+            }, { once: true });
+        });
+    }
+    throw new Error("Stable Horde refinement timed out after 30 minutes.");
+}
+
+/**
+ * Runs Imagine synthesis and Stable Horde image-guided refinement as two stages
+ * of one NEVERMORE job. A result is returned only after both stages succeed.
+ * There is deliberately no silent Imagine-only success path.
+ */
+export async function generateHybridImage(
+    request: HybridGenerationRequest
+): Promise<HybridGenerationResult> {
+    if (!request.prompt.trim()) throw new Error("Enter a prompt before generating.");
+    if (!request.imagineBaseUrl.trim()) throw new Error("The Imagine runtime endpoint is not connected.");
+    if (!request.imagineModel.trim()) throw new Error("No Imagine model is configured.");
+    if (!Number.isFinite(request.hordeDenoisingStrength) ||
+        request.hordeDenoisingStrength < 0 || request.hordeDenoisingStrength > 1) {
+        throw new Error("The Horde refinement strength must be between 0 and 1.");
+    }
+
+    const stages: HybridStage[] = [];
+    const stage = (name: HybridStage, detail?: string) => {
+        stages.push(name);
+        request.onStage?.(name, detail);
+    };
+
+    abortIfRequested(request.signal);
+    stage("imagine-synthesis", "Creating the initial image with Imagine");
+    const imagineUrl = `${request.imagineBaseUrl.replace(/\/$/, "")}/generate`;
+    const imagineResponse = await fetch(imagineUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: request.signal,
+        body: JSON.stringify({
+            model: request.imagineModel,
+            prompt: request.prompt,
+            neg: request.negativePrompt || "",
+            width: request.width,
+            height: request.height,
+            steps: request.imagineSteps ?? 8,
+            guidance: request.imagineGuidance ?? 1.5,
+            sampler: request.imagineSampler ?? "lcm",
+            seed: request.imagineSeed ?? "",
+            stream: null,
+            nsfw: request.nsfw,
+        }),
+    });
+    const initialImage = await readImagineImage(imagineResponse, request.width, request.height);
+
+    stage("image-handoff", "Passing the Imagine image into the Horde refinement stage");
+    const sourceImage = await imageToWebp(initialImage, request.signal);
+    const hordeRequestId = await submitHordeRefinement(request, sourceImage);
+
+    stage("horde-refinement", "Stable Horde is refining the Imagine image");
+    const refined = await waitForHordeRefinement(request, hordeRequestId);
+
+    stage("validation", "Validating the final hybrid image");
+    stage("complete", "Both generation stages completed");
+    return {
+        image: refined.image,
+        mimeType: refined.image.type || "image/webp",
+        width: request.width,
+        height: request.height,
+        imagineModel: request.imagineModel,
+        hordeModel: refined.model,
+        hordeRequestId,
+        stages,
+    };
+}
