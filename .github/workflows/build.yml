@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, raven/nevermore-merge]
   pull_request:
     branches: [main]
 
