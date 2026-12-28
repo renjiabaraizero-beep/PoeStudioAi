@@ -45,13 +45,6 @@ interface ImagineResponse {
     error?: string;
 }
 
-interface HordeGeneration {
-    img?: string;
-    model?: string;
-    state?: string;
-    censored?: boolean;
-}
-
 const DEFAULT_HORDE_URL = "https://stablehorde.net";
 
 function abortIfRequested(signal?: AbortSignal): void {
@@ -219,10 +212,10 @@ async function waitForHordeRefinement(
             });
             if (!statusResponse.ok) throw new Error(`Stable Horde result retrieval failed (HTTP ${statusResponse.status}).`);
             const status = await statusResponse.json() as RequestStatusStable;
-            const result = status.generations?.find((generation: HordeGeneration) => Boolean(generation.img));
+            const result = status.generations?.find(generation => Boolean(generation.img));
             if (!result?.img) throw new Error("Stable Horde completed the request without returning an image.");
             const bytes = decodeBase64(result.img);
-            const blob = new Blob([bytes], { type: "image/webp" });
+            const blob = new Blob([bytes.buffer as ArrayBuffer], { type: "image/webp" });
             const bitmap = await createImageBitmap(blob);
             try {
                 if (bitmap.width !== request.width || bitmap.height !== request.height) {
@@ -291,7 +284,19 @@ export async function generateHybridImage(
     const hordeRequestId = await submitHordeRefinement(request, sourceImage);
 
     stage("horde-refinement", "Stable Horde is refining the Imagine image");
-    const refined = await waitForHordeRefinement(request, hordeRequestId);
+    let refined: { image: Blob; model: string };
+    try {
+        refined = await waitForHordeRefinement(request, hordeRequestId);
+    } catch (error) {
+        if (request.signal?.aborted) {
+            const baseUrl = (request.hordeBaseUrl || DEFAULT_HORDE_URL).replace(/\/$/, "");
+            await fetch(`${baseUrl}/api/v2/generate/status/${encodeURIComponent(hordeRequestId)}`, {
+                method: "DELETE",
+                headers: { apikey: request.hordeApiKey || "0000000000", "Client-Agent": "NEVERMORE:1.0" },
+            }).catch(() => undefined);
+        }
+        throw error;
+    }
 
     stage("validation", "Validating the final hybrid image");
     stage("complete", "Both generation stages completed");
