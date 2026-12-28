@@ -149,7 +149,6 @@ async function submitHordeRefinement(
             karras: true,
         },
     };
-    if (request.negativePrompt) payload.params = { ...payload.params, negative_prompt: request.negativePrompt } as typeof payload.params;
 
     const response = await fetch(`${baseUrl}/api/v2/generate/async`, {
         method: "POST",
@@ -167,6 +166,25 @@ async function submitHordeRefinement(
     const submitted = await response.json() as RequestAsync;
     if (!submitted.id) throw new Error(submitted.message || "Stable Horde did not return a refinement job ID.");
     return submitted.id;
+}
+
+function waitForPoll(ms: number, signal?: AbortSignal): Promise<void> {
+    return new Promise((resolve, reject) => {
+        if (signal?.aborted) {
+            reject(new DOMException("Generation cancelled.", "AbortError"));
+            return;
+        }
+        const timer = setTimeout(() => {
+            signal?.removeEventListener("abort", onAbort);
+            resolve();
+        }, ms);
+        const onAbort = () => {
+            clearTimeout(timer);
+            signal?.removeEventListener("abort", onAbort);
+            reject(new DOMException("Generation cancelled.", "AbortError"));
+        };
+        signal?.addEventListener("abort", onAbort, { once: true });
+    });
 }
 
 async function waitForHordeRefinement(
@@ -215,13 +233,10 @@ async function waitForHordeRefinement(
             }
             return { image: blob, model: result.model || request.hordeModel || "Stable Horde worker model" };
         }
-        await new Promise<void>((resolve, reject) => {
-            const timer = setTimeout(resolve, Math.max(2000, Math.min((check.wait_time || 5) * 1000, 15000)));
-            request.signal?.addEventListener("abort", () => {
-                clearTimeout(timer);
-                reject(new DOMException("Generation cancelled.", "AbortError"));
-            }, { once: true });
-        });
+        await waitForPoll(
+            Math.max(2000, Math.min((check.wait_time || 5) * 1000, 15000)),
+            request.signal
+        );
     }
     throw new Error("Stable Horde refinement timed out after 30 minutes.");
 }
