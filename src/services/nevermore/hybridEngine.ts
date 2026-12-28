@@ -117,7 +117,7 @@ async function readImagineImage(
     if (!signature.every((value, index) => bytes[index] === value)) {
         throw new Error("Imagine returned data that is not a valid PNG.");
     }
-    const blob = new Blob([bytes], { type: "image/png" });
+    const blob = new Blob([bytes.buffer as ArrayBuffer], { type: "image/png" });
     const bitmap = await createImageBitmap(blob);
     try {
         if (bitmap.width !== expectedWidth || bitmap.height !== expectedHeight) {
