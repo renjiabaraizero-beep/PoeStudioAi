@@ -355,5 +355,39 @@ onUnmounted(() => {
     .creation-panel, .output-panel { padding: 17px; }
     .generated-image { min-height: 340px; }
 }
+.bridge-orb.active {
+    background: #c4b5fd;
+    box-shadow: 0 0 16px rgba(196,181,253,.8);
+    animation: nevermore-pulse 1.4s ease-in-out infinite;
+}
+.generation-status {
+    margin: 14px 0 0;
+    color: #c4b5fd;
+    font-size: 12px;
+}
+.generation-error {
+    margin: 14px 0 0;
+    color: #fca5a5;
+    font-size: 12px;
+    line-height: 1.5;
+}
+.hybrid-result-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: 760px;
+    object-fit: contain;
+}
+.generation-spinner {
+    width: 38px;
+    height: 38px;
+    margin-bottom: 8px;
+    border: 3px solid rgba(196,181,253,.18);
+    border-top-color: #c4b5fd;
+    border-radius: 50%;
+    animation: nevermore-spin .85s linear infinite;
+}
+@keyframes nevermore-spin { to { transform: rotate(360deg); } }
+@keyframes nevermore-pulse { 50% { opacity: .45; } }
 </style>
 
