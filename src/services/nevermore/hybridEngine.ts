@@ -24,6 +24,7 @@ export type HybridStage =
     | "imagine-synthesis"
     | "image-handoff"
     | "horde-refinement"
+    | "imagine-finishing"
     | "validation"
     | "complete";
 
@@ -55,6 +56,16 @@ function cleanBase64(value: string): string {
     return value.replace(/^data:[^,]*,/, "").replace(/\s/g, "");
 }
 
+async function blobToBase64(blob: Blob): Promise<string> {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = "";
+    const chunkSize = 0x8000;
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+    }
+    return btoa(binary);
+}
+
 function decodeBase64(value: string): Uint8Array {
     const binary = atob(cleanBase64(value));
     const bytes = new Uint8Array(binary.length);
@@ -62,16 +73,21 @@ function decodeBase64(value: string): Uint8Array {
     return bytes;
 }
 
-async function imageToWebp(image: Blob, signal?: AbortSignal): Promise<string> {
+async function imageToWebp(
+    image: Blob,
+    signal?: AbortSignal,
+    targetWidth?: number,
+    targetHeight?: number
+): Promise<string> {
     abortIfRequested(signal);
     const bitmap = await createImageBitmap(image);
     try {
         const canvas = document.createElement("canvas");
-        canvas.width = bitmap.width;
-        canvas.height = bitmap.height;
+        canvas.width = targetWidth || bitmap.width;
+        canvas.height = targetHeight || bitmap.height;
         const context = canvas.getContext("2d");
         if (!context) throw new Error("Could not prepare the Imagine image for the Horde refinement stage.");
-        context.drawImage(bitmap, 0, 0);
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
         const webp = await new Promise<Blob>((resolve, reject) => {
             canvas.toBlob(
                 blob => blob ? resolve(blob) : reject(new Error("Could not encode the Imagine image as WebP.")),
@@ -80,13 +96,7 @@ async function imageToWebp(image: Blob, signal?: AbortSignal): Promise<string> {
             );
         });
         abortIfRequested(signal);
-        const bytes = new Uint8Array(await webp.arrayBuffer());
-        let binary = "";
-        const chunkSize = 0x8000;
-        for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-            binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
-        }
-        return btoa(binary);
+        return blobToBase64(webp);
     } finally {
         bitmap.close();
     }
@@ -119,9 +129,19 @@ async function readImagineImage(
     return blob;
 }
 
+function getHordeStageDimensions(width: number, height: number): { width: number; height: number } {
+    const scale = Math.min(1, 576 / Math.max(width, height));
+    return {
+        width: Math.max(64, Math.floor((width * scale) / 8) * 8),
+        height: Math.max(64, Math.floor((height * scale) / 8) * 8),
+    };
+}
+
 async function submitHordeRefinement(
     request: HybridGenerationRequest,
-    sourceImage: string
+    sourceImage: string,
+    width: number,
+    height: number
 ): Promise<string> {
     const baseUrl = (request.hordeBaseUrl || DEFAULT_HORDE_URL).replace(/\/$/, "");
     const payload: GenerationInputStable = {
@@ -133,8 +153,8 @@ async function submitHordeRefinement(
         models: request.hordeModel ? [request.hordeModel] : undefined,
         params: {
             n: 1,
-            width: request.width,
-            height: request.height,
+            width,
+            height,
             steps: 12,
             cfg_scale: 6.5,
             sampler_name: "k_euler",
@@ -218,8 +238,9 @@ async function waitForHordeRefinement(
             const blob = new Blob([bytes.buffer as ArrayBuffer], { type: "image/webp" });
             const bitmap = await createImageBitmap(blob);
             try {
-                if (bitmap.width !== request.width || bitmap.height !== request.height) {
-                    throw new Error(`Stable Horde returned ${bitmap.width}×${bitmap.height}; expected ${request.width}×${request.height}.`);
+                const expected = getHordeStageDimensions(request.width, request.height);
+                if (bitmap.width !== expected.width || bitmap.height !== expected.height) {
+                    throw new Error(`Stable Horde returned ${bitmap.width}×${bitmap.height}; expected ${expected.width}×${expected.height} for its free refinement stage.`);
                 }
             } finally {
                 bitmap.close();
@@ -279,9 +300,20 @@ export async function generateHybridImage(
     });
     const initialImage = await readImagineImage(imagineResponse, request.width, request.height);
 
-    stage("image-handoff", "Passing the Imagine image into the Horde refinement stage");
-    const sourceImage = await imageToWebp(initialImage, request.signal);
-    const hordeRequestId = await submitHordeRefinement(request, sourceImage);
+    const hordeDimensions = getHordeStageDimensions(request.width, request.height);
+    stage("image-handoff", `Preparing the image for Horde at ${hordeDimensions.width}×${hordeDimensions.height}, then returning to Imagine at the requested size`);
+    const sourceImage = await imageToWebp(
+        initialImage,
+        request.signal,
+        hordeDimensions.width,
+        hordeDimensions.height
+    );
+    const hordeRequestId = await submitHordeRefinement(
+        request,
+        sourceImage,
+        hordeDimensions.width,
+        hordeDimensions.height
+    );
 
     stage("horde-refinement", "Stable Horde is refining the Imagine image");
     let refined: { image: Blob; model: string };
@@ -298,11 +330,34 @@ export async function generateHybridImage(
         throw error;
     }
 
+    stage("imagine-finishing", "Returning the refined image to Imagine for final requested-size output");
+    const finalImagineResponse = await fetch(imagineUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: request.signal,
+        body: JSON.stringify({
+            model: request.imagineModel,
+            prompt: request.prompt,
+            neg: request.negativePrompt || "",
+            width: request.width,
+            height: request.height,
+            steps: request.imagineSteps ?? 8,
+            guidance: request.imagineGuidance ?? 1.5,
+            sampler: request.imagineSampler ?? "lcm",
+            seed: String(Math.floor(Math.random() * 0x7fffffff)),
+            img: await blobToBase64(refined.image),
+            strength: 0.22,
+            stream: null,
+            nsfw: request.nsfw,
+        }),
+    });
+    const finalImage = await readImagineImage(finalImagineResponse, request.width, request.height);
+
     stage("validation", "Validating the final hybrid image");
-    stage("complete", "Both generation stages completed");
+    stage("complete", "Imagine synthesis, Horde refinement, and Imagine finishing completed");
     return {
-        image: refined.image,
-        mimeType: refined.image.type || "image/webp",
+        image: finalImage,
+        mimeType: finalImage.type || "image/png",
         width: request.width,
         height: request.height,
         imagineModel: request.imagineModel,
