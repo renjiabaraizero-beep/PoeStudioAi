@@ -1,141 +1,71 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed } from 'vue';
+import { ElButton, ElCard, ElInput } from 'element-plus';
 import { useGeneratorStore } from '@/stores/generator';
-import {
-    type FormRules,
-    ElForm,
-    ElButton,
-    ElCard,
-    ElMenu,
-    vLoading,
-    ElLoading
-} from 'element-plus';
-import {
-    Comment,
-    PictureFilled,
-} from '@element-plus/icons-vue';
-import BrushFilled from '../components/icons/BrushFilled.vue';
-import StarEdit24Regular from '../components/icons/StarEdit24Regular.vue';
-import ImageSearch from '../components/icons/ImageSearch.vue';
-import ImageProgress from '../components/ImageProgress.vue';
-import FormSwitch from '../components/FormSwitch.vue';
-import FormPromptInput from '../components/FormPromptInput.vue';
-import GeneratedCarousel from '../components/GeneratedCarousel.vue'
-import CustomCanvas from '../components/CustomCanvas.vue';
-import GeneratorMenuItem from '../components/GeneratorMenuItem.vue';
-import RatingView from '../components/RatingView.vue';
-import BaseLink from '../components/BaseLink.vue';
 import { useUIStore } from '@/stores/ui';
-import { useOptionsStore } from '@/stores/options';
-import { breakpointsTailwind, useBreakpoints } from '@vueuse/core';
-import handleUrlParams from "@/router/handleUrlParams";
-import { useRatingStore } from '@/stores/rating';
-import InterrogationView from '@/components/InterrogationView.vue';
-import { useEllipsis } from '@/utils/useEllipsis';
 import { useVideoStore } from '@/stores/video';
+import FormSwitch from '@/components/FormSwitch.vue';
+import ImageProgress from '@/components/ImageProgress.vue';
+import GeneratedCarousel from '@/components/GeneratedCarousel.vue';
+import { useEllipsis } from '@/utils/useEllipsis';
 import { formatSeconds } from '@/utils/format';
-
-const breakpoints = useBreakpoints(breakpointsTailwind);
-const isMobile = breakpoints.smallerOrEqual('md');
 
 const store = useGeneratorStore();
 const uiStore = useUIStore();
-const optionsStore = useOptionsStore();
-const ratingStore = useRatingStore();
 const videoStore = useVideoStore();
 const { ellipsis } = useEllipsis();
 
 const pendingRequests = computed(() => store.queue.filter(el => el.jobId === '' || !el.waitData));
 
-const rules = reactive<FormRules>({
-    prompt: [{
-        required: true,
-        message: 'Please input prompt',
-        trigger: 'change'
-    }],
-    apiKey: [{
-        required: true,
-        message: 'Please input API Key',
-        trigger: 'change'
-    }]
-});
-
 function formatEST(seconds: number) {
-    return "EST: " + formatSeconds(seconds, true, { days: true, hours: true, minutes: true, seconds: true })
+    return "EST: " + formatSeconds(seconds, true, { days: true, hours: true, minutes: true, seconds: true });
 }
 
-function disableBadge() {
-    if (!store.validGeneratorTypes.includes(store.generatorType)) uiStore.showGeneratorBadge = false;
+function generate() {
+    store.generateImage('Text2Img');
 }
-
-function onMenuChange(key: any) {
-    store.generatorType = key;
-    disableBadge();
-    console.log(key)
-}
-
-disableBadge();
-handleUrlParams();
 </script>
 
 <template>
-    <el-menu
-        :default-active="store.generatorType"
-        :collapse="true"
-        @select="onMenuChange"
-        :mode="isMobile ? 'horizontal' : 'vertical'"
-        :class="isMobile ? 'mobile-generator-types' : 'generator-types'"
-        :style="isMobile ? 'overflow-x: auto' : ''"
-    >
-        <GeneratorMenuItem index="Text2Img"      :icon-one="Comment"           :icon-two="PictureFilled" :isMobile="isMobile" />
-        <GeneratorMenuItem index="Img2Img"       :icon-one="PictureFilled"     :icon-two="PictureFilled" :isMobile="isMobile" />
-        <GeneratorMenuItem index="Inpainting"    :icon-one="BrushFilled"       :icon-two="PictureFilled" :isMobile="isMobile" />
-        <GeneratorMenuItem index="Rating"        :icon-one="StarEdit24Regular" :isMobile="isMobile" />
-        <GeneratorMenuItem index="Interrogation" :icon-one="ImageSearch"       :isMobile="isMobile" />
-    </el-menu>
-    <div class="form">
-        <div v-if="store.generatorType === 'Rating'" style="padding-bottom: 50px;">
-            <h1 style="margin: 0">Image Rating</h1>
-            <div>Rate images based on aesthetics to gain kudos and help <BaseLink href="https://laion.ai/">LAION</BaseLink> - the non-profit who helped train Stable Diffusion - improve their datasets!</div>
-            <div v-if="optionsStore.apiKey === '0000000000' || optionsStore.apiKey === ''">You have rated a total of <strong>{{ ratingStore.imagesRated }}</strong> images! <BaseLink router href="/options">Sign in</BaseLink> using your API key to start earning kudos.</div>
-            <div v-else>From rating a total of <strong>{{ ratingStore.imagesRated }}</strong> images, you have gained <strong>{{ ratingStore.kudosEarned }}</strong> kudos!</div>
-            <el-button
-                @click="() => ratingStore.updateRatingInfo()"
-                v-if="!ratingStore.currentRatingInfo.id"
-                :disabled="ratingStore.submitted"
-                style="margin-top: 10px"
-                size="large"
-            >{{ ratingStore.submitted ? "Loading image..." : "Start rating!"}}</el-button>
-            <RatingView
-                :id="ratingStore.currentRatingInfo.id || ''"
-                :image-source="ratingStore.currentRatingInfo.url || ''"
-                :submitted="ratingStore.submitted"
-                @onRatingSubmit="ratingStore.submitRating"
-            />
-        </div>
-        <div v-else-if="store.generatorType === 'Interrogation'" style="padding-bottom: 50px;">
-            <h1 style="margin: 0">Interrogation</h1>
-            <div>Interrogate images to get their predicted descriptions, tags, and NSFW status.</div>
-            <InterrogationView />
-        </div>
-        <el-form
-            label-position="left"
-            label-width="140px"
-            :model="store"
-            class="container"
-            :rules="rules"
-            @submit.prevent
-            v-else
-        >
-            <div class="sidebar">
-                <div class="prompt-panel">
-                    <div class="prompt-panel-heading">
-                        <span class="prompt-panel-title">Describe your image</span>
-                        <span class="prompt-panel-caption">Write naturally. Be specific about the subject, setting, lighting, and style.</span>
-                    </div>
-                    <form-prompt-input />
+    <main class="nevermore-workspace">
+        <header class="workspace-heading">
+            <div>
+                <div class="eyebrow">NEVERMORE IMAGE STUDIO</div>
+                <h1>Create</h1>
+                <p>Write your prompt. Set your content preference. Generate.</p>
+            </div>
+            <div class="bridge-indicator" aria-label="Raven bridge is not connected">
+                <span class="bridge-orb"></span>
+                <div>
+                    <strong>NEVERMORE <span class="bridge-link">↔</span> RAVEN</strong>
+                    <small>Bridge connection not configured</small>
                 </div>
-                <div class="generation-controls">
+            </div>
+        </header>
+
+        <section class="creation-grid">
+            <div class="creation-panel">
+                <div class="panel-heading">
+                    <span class="panel-kicker">01 / PROMPT</span>
+                    <h2>Describe your image</h2>
+                    <p>Enter the image prompt below.</p>
+                </div>
+
+                <el-input
+                    v-model="store.prompt"
+                    class="nevermore-prompt"
+                    type="textarea"
+                    :autosize="{ minRows: 7, maxRows: 16 }"
+                    resize="vertical"
+                    placeholder="Write your prompt..."
+                    aria-label="Image prompt"
+                />
+
+                <div class="control-row">
+                    <div>
+                        <span class="panel-kicker">02 / CONTENT</span>
+                        <strong>Content preference</strong>
+                    </div>
                     <form-switch
                         label="Allow NSFW"
                         prop="nsfw"
@@ -143,49 +73,51 @@ handleUrlParams();
                         info="When enabled, NEVERMORE may return images flagged as NSFW."
                     />
                 </div>
+
+                <div class="action-row">
+                    <el-button
+                        v-if="!store.generating"
+                        type="primary"
+                        class="create-button"
+                        :disabled="!store.prompt.trim()"
+                        @click="generate"
+                    >Generate</el-button>
+                    <el-button
+                        v-else
+                        type="danger"
+                        class="create-button"
+                        :disabled="store.cancelled"
+                        @click="() => {
+                            store.cancelled = true;
+                            videoStore.cancelGeneration();
+                        }"
+                    >Cancel generation</el-button>
+                </div>
             </div>
-            <div class="main">
-                <el-button @click="() => store.resetStore()" class="reset-btn">Reset</el-button>
-                <el-button
-                    v-if="!store.generating"
-                    type="primary"
-                    class="generate-cancel-btn"
-                    @click="() => store.generateImage(store.generatorType)"
-                >
-                    <span>
-                        Generate {{ store.totalImageCount }} image{{ store.totalImageCount === 1 ? "" : "s" }}
-                        <span v-if="store.totalImageCount > 3 && store.createVideo">
-                            + {{ Math.round(store.totalImageCount / videoStore.initFramerate * 100) / 100 }}s video
-                        </span>
-                        <span v-if="optionsStore.apiKey !== '0000000000' && optionsStore.apiKey !== ''">
-                            ({{ optionsStore.allowLargerParams === 'Enabled' ? store.canGenerate ? '✅ ' : '❌ ' : '' }}{{ store.kudosCost.toFixed(2) }} kudos{{ store.canGenerate ? '' : ' required' }})
-                        </span>
-                    </span>
-                </el-button>
-                <el-button
-                    v-if="store.generating"
-                    type="danger"
-                    class="generate-cancel-btn"
-                    :disabled="store.cancelled"
-                    @click="() => {
-                        store.cancelled = true;
-                        videoStore.cancelGeneration();
-                    }"
-                >Cancel</el-button>
-            </div>
-            <div class="image center-horizontal">
+
+            <section class="output-panel">
+                <div class="output-heading">
+                    <div>
+                        <span class="panel-kicker">03 / OUTPUT</span>
+                        <h2>Your creation</h2>
+                    </div>
+                    <span class="output-state">{{ store.generating ? 'GENERATING' : store.outputs.length ? 'COMPLETE' : 'READY' }}</span>
+                </div>
+
                 <el-card
-                    class="center-both generated-image"
+                    class="generated-image"
                     v-loading="store.generating && !store.generatingVideo && uiStore.progress === 0 ? {
-                        text: `Waiting for request(s) to upload${ellipsis}${'&nbsp;'.repeat(3 - ellipsis.length)}`,
-                        background: 'rgba(0, 0, 0, 0.5)'
+                        text: `Waiting for request(s) to upload${ellipsis}`,
+                        background: 'rgba(0, 0, 0, 0.65)'
                     } : false"
                 >
-                    <div v-if="!store.generating && store.outputs.length == 0">
-                        <CustomCanvas v-if="/Inpainting/.test(store.generatorType)" />
-                        <CustomCanvas v-if="/Img2Img/.test(store.generatorType)" />
+                    <div v-if="!store.generating && store.outputs.length === 0" class="empty-output">
+                        <div class="empty-mark">N</div>
+                        <strong>Your image will appear here</strong>
+                        <span>Ready when you are.</span>
                     </div>
-                    <image-progress 
+
+                    <image-progress
                         :est="videoStore.generationData.est === Infinity ? `Loading${ellipsis}` : formatEST(videoStore.generationData.est)"
                         :progress="videoStore.generationData.ratio * 100"
                         :total="store.queue.reduce((prev, curr) => prev + (curr.params?.n ?? 0), 0)"
@@ -194,17 +126,16 @@ handleUrlParams();
                         v-if="!uiStore.showGeneratedImages && store.generatingVideo"
                     >
                         <template #status>
-                            <div style="font-size: 18px">Video Status</div>
+                            <div class="progress-title">Video status</div>
                             <div v-if="videoStore.generationData.ratio">
-                                <span>Completed: {{ Math.floor(videoStore.generationData.ratio * 100) }}% - </span>
-                                <span>Processed: {{ videoStore.generationData.time }}s / {{ videoStore.generationData.duration }}s</span>
+                                Completed: {{ Math.floor(videoStore.generationData.ratio * 100) }}% ·
+                                Processed: {{ videoStore.generationData.time }}s / {{ videoStore.generationData.duration }}s
                             </div>
-                            <div v-else>
-                                <span>Pending video generation{{ellipsis}}</span>
-                            </div>
+                            <div v-else>Pending video generation{{ ellipsis }}</div>
                         </template>
                     </image-progress>
-                    <image-progress 
+
+                    <image-progress
                         :est="formatEST(Math.round((store.queueStatus?.wait_time as number) * (pendingRequests.length + 1)))"
                         :progress="uiStore.progress"
                         :failed="store.queue.filter(el => el.failed).reduce((prev, curr) => prev + (curr.params?.n ?? 0), 0)"
@@ -215,153 +146,197 @@ handleUrlParams();
                         @show-generated="uiStore.showGeneratedImages = true"
                         v-if="!uiStore.showGeneratedImages && uiStore.progress"
                     />
+
                     <generated-carousel v-if="uiStore.showGeneratedImages && store.outputs.length !== 0" />
                 </el-card>
-            </div>
-        </el-form>
-    </div>
-
+            </section>
+        </section>
+    </main>
 </template>
 
-<style>
-:root {
-    --sidebar-width: 70px
+<style scoped>
+.nevermore-workspace {
+    --nm-purple: #a78bfa;
+    --nm-purple-bright: #c4b5fd;
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: 34px clamp(18px, 3vw, 46px) 54px;
+    color: #f2eff8;
 }
-
-.generator-types {
-    position: fixed;
-    height: calc(100vh - 67px);
-    top: 67px;
-}
-
-.mobile-generator-types {
-    width: 100%
-}
-
-.generated-image {
-    aspect-ratio: 1 / 1;
-    width: 100%;
-    height: 100%;
+.workspace-heading {
     display: flex;
-    justify-content: center;
     align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 28px;
 }
-
-.generated-image > .el-card__body {
-    width: 100%;
-    height: 100%;
+.eyebrow, .panel-kicker {
+    color: var(--nm-purple);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .2em;
+}
+.workspace-heading h1 {
+    margin: 7px 0 4px;
+    font-size: clamp(30px, 4vw, 42px);
+    letter-spacing: -.04em;
+}
+.workspace-heading p, .panel-heading p {
+    margin: 0;
+    color: #a9a3b5;
+    font-size: 13px;
+}
+.bridge-indicator {
     display: flex;
-    justify-content: center;
     align-items: center;
+    gap: 12px;
+    padding: 13px 17px;
+    border: 1px solid rgba(196,181,253,.2);
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(36,27,53,.82), rgba(10,10,14,.86));
 }
-
-.el-collapse, .sidebar-container {
-    width: 100%
+.bridge-indicator strong, .bridge-indicator small { display: block; }
+.bridge-indicator strong { font-size: 11px; letter-spacing: .12em; }
+.bridge-indicator small { margin-top: 4px; color: #918a9d; font-size: 10px; }
+.bridge-link { color: var(--nm-purple-bright); padding: 0 4px; }
+.bridge-orb {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #77717f;
+    box-shadow: 0 0 12px rgba(160,150,170,.35);
 }
-
-.form {
-    padding-left: 20px;
-    margin-left: var(--sidebar-width);
-}
-
-.main {
-    grid-area: main;
-    display: flex;
-    justify-content: center;
-}
-
-
-.generate-cancel-btn {
-    width: 80%;
-}
-
-.sidebar {
-    grid-area: sidebar;
-    max-width: 90%;
-}
-
-.generation-controls {
-    margin-top: 18px;
-    padding: 12px 0;
-}
-
-.image {
-    grid-area: image;
-}
-
-.container {
+.creation-grid {
     display: grid;
-    height: 75vh;
-    grid-template-columns: 50% 50%;
-    grid-template-rows: 40px 95%;
-    grid-template-areas:
-        "sidebar main"
-        "sidebar image";
+    grid-template-columns: minmax(320px, .88fr) minmax(420px, 1.12fr);
+    gap: 22px;
+    align-items: stretch;
 }
-
-@media only screen and (max-width: 1280px) {
-    .generated-image > .el-card__body {
-        height: 100%;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-    }
-
-    .generated-image {
-        width: 80%;
-        height: 100%;
-    }
-
-    .container {
-        display: grid;
-        height: 110vh;
-        grid-template-rows: minmax(400px, 45vh) 65px 60%;
-        grid-template-columns: 100%;
-        gap: 10px;
-        grid-template-areas:
-            "image"
-            "main"
-            "sidebar";
-    }
-
-    .sidebar {
-        max-width: 100%;
-    }
-
-    .main {
-        flex-wrap: wrap;
-        gap: 5px;
-    }
-
-    .main > * {
-        width: 100% !important;
-        margin: 0 !important;
-    }
-
-    .reset-btn {
-        order: 1;
-    }
-
-    .generate-cancel-btn {
-        order: 0;
-    }
+.creation-panel, .output-panel {
+    min-width: 0;
+    border: 1px solid rgba(190,177,216,.17);
+    border-radius: 18px;
+    background: linear-gradient(145deg, rgba(25,21,34,.94), rgba(10,10,14,.94));
+    box-shadow: 0 18px 55px rgba(0,0,0,.28), inset 0 1px rgba(255,255,255,.035);
 }
-
-@media only screen and (max-width: 768px) {
-    .generated-image {
-        width: 100%;
-        height: 100%;
-    }
-
-    .container {
-        grid-template-rows: minmax(400px, 50vh) 65px 60%;
-    }
-
-    .form {
-        padding-top: 20px;
-        padding-left: 0;
-        margin-left: 0;
-    }
+.creation-panel { padding: clamp(20px, 2.5vw, 32px); }
+.panel-heading h2, .output-heading h2 {
+    margin: 8px 0 5px;
+    font-size: 20px;
+    letter-spacing: -.02em;
 }
-
+.panel-heading { margin-bottom: 18px; }
+.nevermore-prompt { margin-bottom: 24px; }
+.nevermore-prompt :deep(.el-textarea__inner) {
+    min-height: 190px !important;
+    padding: 17px;
+    color: #f2eff8;
+    line-height: 1.65;
+    background: rgba(5,5,9,.78);
+    border: 1px solid rgba(167,139,250,.26);
+    border-radius: 12px;
+    box-shadow: inset 0 2px 12px rgba(0,0,0,.35);
+}
+.nevermore-prompt :deep(.el-textarea__inner:focus) {
+    border-color: rgba(196,181,253,.8);
+    box-shadow: 0 0 0 3px rgba(167,139,250,.12);
+}
+.control-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 0;
+    border-top: 1px solid rgba(190,177,216,.13);
+    border-bottom: 1px solid rgba(190,177,216,.13);
+}
+.control-row > div:first-child strong { display: block; margin-top: 6px; font-size: 13px; }
+.action-row { display: flex; margin-top: 22px; }
+.create-button {
+    width: 100%;
+    min-height: 48px;
+    margin: 0;
+    border: 1px solid rgba(220,210,255,.38);
+    border-radius: 10px;
+    color: #100c18;
+    font-weight: 800;
+    letter-spacing: .04em;
+    background: linear-gradient(110deg, #a78bfa, #d8d1e8 52%, #9c8ac7);
+    box-shadow: 0 8px 24px rgba(139,92,246,.2);
+}
+.create-button:hover { filter: brightness(1.08); }
+.output-panel { display: flex; flex-direction: column; padding: 22px; }
+.output-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.output-state {
+    padding: 6px 9px;
+    border: 1px solid rgba(167,139,250,.24);
+    border-radius: 99px;
+    color: #c4b5fd;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .14em;
+}
+.generated-image {
+    flex: 1;
+    width: 100%;
+    min-height: 460px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid rgba(190,177,216,.14);
+    border-radius: 13px;
+    background:
+        radial-gradient(ellipse at 50% 45%, rgba(105,76,150,.16), transparent 55%),
+        linear-gradient(145deg, rgba(5,5,9,.94), rgba(17,15,22,.94));
+}
+.generated-image :deep(.el-card__body) {
+    width: 100%;
+    min-height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.empty-output {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    color: #a8a1b3;
+    text-align: center;
+}
+.empty-mark {
+    display: grid;
+    width: 58px;
+    height: 58px;
+    place-items: center;
+    margin-bottom: 8px;
+    border: 1px solid rgba(196,181,253,.3);
+    border-radius: 17px;
+    color: #c4b5fd;
+    font-size: 28px;
+    font-weight: 900;
+    background: linear-gradient(145deg, rgba(167,139,250,.16), rgba(255,255,255,.025));
+    box-shadow: 0 0 32px rgba(139,92,246,.12);
+}
+.empty-output strong { color: #e8e3ef; font-size: 13px; }
+.empty-output span { color: #817a8d; font-size: 11px; }
+.progress-title { margin-bottom: 8px; font-size: 18px; }
+@media (max-width: 900px) {
+    .creation-grid { grid-template-columns: 1fr; }
+    .generated-image { min-height: 420px; }
+}
+@media (max-width: 600px) {
+    .nevermore-workspace { padding: 22px 14px 70px; }
+    .workspace-heading { align-items: flex-start; flex-direction: column; }
+    .bridge-indicator { width: 100%; box-sizing: border-box; }
+    .creation-panel, .output-panel { padding: 17px; }
+    .generated-image { min-height: 340px; }
+}
 </style>
