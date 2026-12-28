@@ -293,7 +293,7 @@ export async function generateHybridImage(
             steps: request.imagineSteps ?? 8,
             guidance: request.imagineGuidance ?? 1.5,
             sampler: request.imagineSampler ?? "lcm",
-            seed: request.imagineSeed ?? "",
+            seed: request.imagineSeed || String(Math.floor(Math.random() * 0x7fffffff)),
             stream: null,
             nsfw: request.nsfw,
         }),
