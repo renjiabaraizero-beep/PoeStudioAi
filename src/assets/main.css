@@ -411,3 +411,124 @@ body {
         min-height: 116px !important;
     }
 }
+
+
+/* NEVERMORE PURPLE / BLACK / LIQUID SILVER THEME */
+:root {
+    color-scheme: dark;
+    --poe-accent: #a78bfa;
+    --poe-accent-strong: #7c3aed;
+    --poe-panel-radius: 18px;
+    --el-color-primary: #9b7bea;
+    --el-color-primary-light-3: #b49bea;
+    --el-color-primary-light-5: #c8b7ef;
+    --el-color-primary-dark-2: #7046c7;
+    --el-bg-color: #08070c;
+    --el-bg-color-page: #050509;
+    --el-bg-color-overlay: rgba(17, 15, 23, 0.88);
+    --el-fill-color-blank: rgba(15, 13, 20, 0.88);
+    --el-border-color: rgba(190, 184, 205, 0.18);
+    --el-border-color-light: rgba(190, 184, 205, 0.12);
+    --el-text-color-primary: #f1edf8;
+    --el-text-color-regular: #c7c1d1;
+    --el-text-color-secondary: #9a93a6;
+}
+html, body {
+    background: #050509 !important;
+}
+body {
+    position: relative;
+    isolation: isolate;
+    color: #f1edf8;
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(101, 55, 171, 0.22), transparent 48%),
+        linear-gradient(145deg, #050509 0%, #0c0a11 48%, #030305 100%) !important;
+}
+body::before {
+    content: "";
+    position: fixed;
+    inset: -22%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 18% 30%, rgba(116, 67, 190, 0.27), transparent 27%),
+        radial-gradient(ellipse at 76% 24%, rgba(190, 190, 205, 0.16), transparent 22%),
+        radial-gradient(ellipse at 66% 78%, rgba(80, 55, 115, 0.24), transparent 30%),
+        radial-gradient(ellipse at 28% 82%, rgba(120, 125, 145, 0.12), transparent 25%);
+    filter: blur(42px) contrast(115%);
+    opacity: .95;
+    animation: nevermore-liquid-drift 24s ease-in-out infinite alternate;
+}
+@keyframes nevermore-liquid-drift {
+    0% { transform: translate3d(-2%, -1%, 0) scale(1) rotate(0deg); }
+    50% { transform: translate3d(2%, 1%, 0) scale(1.06) rotate(2deg); }
+    100% { transform: translate3d(-1%, 2%, 0) scale(1.02) rotate(-2deg); }
+}
+.menu-container {
+    background: rgba(5, 4, 9, 0.72) !important;
+    border-bottom: 1px solid rgba(190, 184, 205, 0.22);
+    backdrop-filter: blur(22px) saturate(145%);
+}
+.menu .el-menu-item.is-active,
+.menu .el-menu-item:hover {
+    color: #c4a8ff !important;
+}
+.el-card, .prompt-panel {
+    background:
+        linear-gradient(145deg, rgba(155, 123, 234, 0.09), rgba(255,255,255,0.015) 42%, rgba(0,0,0,0.18)),
+        rgba(12, 10, 17, 0.82) !important;
+    border: 1px solid rgba(190, 184, 205, 0.2) !important;
+    box-shadow: 0 18px 48px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.045);
+    backdrop-filter: blur(18px);
+}
+.generated-image {
+    background:
+        radial-gradient(ellipse at 20% 15%, rgba(139, 92, 246, .12), transparent 45%),
+        linear-gradient(145deg, rgba(190,190,205,.07), transparent 48%),
+        rgba(5, 5, 9, .88) !important;
+    border: 1px solid rgba(190,184,205,.24) !important;
+    box-shadow: 0 22px 60px rgba(0,0,0,.48), inset 0 0 36px rgba(139,92,246,.045);
+}
+.el-input__wrapper, .el-textarea__inner, .el-select__wrapper {
+    background: rgba(4, 4, 8, .78) !important;
+    box-shadow: 0 0 0 1px rgba(190,184,205,.22) inset !important;
+    color: #f1edf8 !important;
+}
+.el-input__wrapper.is-focus, .el-textarea__inner:focus {
+    box-shadow: 0 0 0 1px rgba(167,139,250,.9) inset, 0 0 18px rgba(139,92,246,.16) !important;
+}
+.el-button--primary {
+    --el-button-bg-color: #7650b9;
+    --el-button-border-color: #a78bfa;
+    --el-button-hover-bg-color: #8b5fd4;
+    --el-button-hover-border-color: #c4a8ff;
+    box-shadow: 0 7px 24px rgba(124,58,237,.24);
+}
+.el-button:not(.el-button--primary) {
+    --el-button-bg-color: rgba(18,16,24,.82);
+    --el-button-border-color: rgba(190,184,205,.24);
+    --el-button-hover-bg-color: rgba(65,48,91,.7);
+    --el-button-hover-border-color: rgba(196,168,255,.6);
+}
+.generator-types {
+    background: rgba(7,6,11,.62) !important;
+    backdrop-filter: blur(18px);
+    border-right-color: rgba(190,184,205,.18) !important;
+}
+.mobile-menu {
+    background: rgba(7,6,11,.84) !important;
+    backdrop-filter: blur(22px);
+}
+.mobile-brand-mark {
+    background: linear-gradient(145deg, #c4a8ff, #6d42a8);
+    box-shadow: 0 5px 22px rgba(124,58,237,.4);
+}
+.prompt-panel {
+    background:
+        linear-gradient(135deg, rgba(139,92,246,.13), transparent 52%),
+        linear-gradient(315deg, rgba(190,190,205,.055), transparent 44%),
+        rgba(12,10,17,.82) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    body::before { animation: none; }
+}
