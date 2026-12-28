@@ -31,10 +31,12 @@ export default {
             headers.set("Authorization", `Bearer ${env.IMAGINE_GATEWAY_TOKEN}`);
 
             try {
+                const body = request.method === "GET" ? undefined : await request.arrayBuffer();
+                if (body) headers.set("Content-Length", String(body.byteLength));
                 const upstream = await fetch(target, {
                     method: request.method,
                     headers,
-                    body: request.method === "GET" ? undefined : request.body,
+                    body,
                     redirect: "error",
                 });
                 const responseHeaders = new Headers(upstream.headers);
