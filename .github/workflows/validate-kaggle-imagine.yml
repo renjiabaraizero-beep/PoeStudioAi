@@ -1,0 +1,65 @@
+name: Validate Kaggle Imagine proof
+
+on:
+  push:
+    branches:
+      - nevermore/kaggle-imagine-proof
+  pull_request:
+    paths:
+      - experiments/kaggle_imagine_gpu_test.ipynb
+      - docs/KAGGLE_IMAGINE_TEST.md
+      - .github/workflows/validate-kaggle-imagine.yml
+
+jobs:
+  notebook:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate notebook JSON and Python cells
+        run: |
+          python - <<'PY'
+          import ast
+          import json
+          from pathlib import Path
+
+          path = Path("experiments/kaggle_imagine_gpu_test.ipynb")
+          notebook = json.loads(path.read_text(encoding="utf-8"))
+          assert notebook.get("nbformat") == 4, "Expected a Jupyter notebook v4"
+          cells = notebook.get("cells", [])
+          assert len(cells) == 15, f"Expected 15 cells, found {len(cells)}"
+
+          code_cells = 0
+          for index, cell in enumerate(cells):
+              if cell.get("cell_type") != "code":
+                  continue
+              source = cell.get("source", "")
+              source = "".join(source) if isinstance(source, list) else source
+              ast.parse(source, filename=f"{path}:cell-{index}")
+              code_cells += 1
+
+          assert code_cells == 9, f"Expected 9 Python cells, found {code_cells}"
+
+          all_source = "\n".join(
+              "".join(cell.get("source", [])) if isinstance(cell.get("source", []), list)
+              else cell.get("source", "")
+              for cell in cells
+          )
+          required = [
+              "2ea19a004404637c41f87e9ce1104c57f8c75a50",
+              "omegaconf==2.3.0",
+              "torch.cuda.is_available()",
+              "'callback_steps': stream if stream is not None else 1",
+              "bytes([137, 80, 78, 71, 13, 10, 26, 10])",
+              "generate_and_measure(768, 512",
+              "generate_and_measure(768, 768",
+              "127.0.0.1",
+          ]
+          missing = [item for item in required if item not in all_source]
+          assert not missing, f"Missing required proof checks: {missing}"
+          print(f"Notebook valid: {len(cells)} cells, {code_cells} Python cells parsed.")
+          PY
