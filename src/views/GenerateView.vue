@@ -82,7 +82,7 @@ onUnmounted(() => {
             <div class="bridge-indicator" :aria-label="generating ? 'Hybrid generation in progress' : 'Unified hybrid engine'">
                 <span class="bridge-orb" :class="{ active: generating }"></span>
                 <div>
-                    <strong>NEVERMORE <span class="bridge-link">×</span> RAVEN</strong>
+                    <strong>NEVERMORE ENGINE</strong>
                     <small>Imagine + Stable Horde unified engine</small>
                 </div>
             </div>
