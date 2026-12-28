@@ -98,3 +98,37 @@ one result.
 5. Validate the image hand-off, NSFW propagation, dimensions, cancellation,
    timeouts, free-capacity checks, and honest degraded-mode reporting.
 6. Run an end-to-end browser test before considering production deployment.
+
+## Temporary Colab connection setup
+
+The branch includes `src/worker.ts`, which proxies same-origin
+`/api/imagine/generate` requests to a token-protected Colab gateway. The
+browser never receives the gateway token.
+
+1. Open `experiments/colab_nevermore_hybrid_runtime.ipynb` in Google Colab.
+2. Run the notebook through the Imagine server startup and successful GPU
+   health check.
+3. Run the final two gateway/tunnel cells. They print a temporary tunnel URL
+   and a random bearer token.
+4. In the Cloudflare Worker settings for `poestudioai`, set
+   `IMAGINE_GATEWAY_URL` to the printed tunnel URL and create the
+   `IMAGINE_GATEWAY_TOKEN` secret using the printed token.
+5. Deploy the Worker configuration from this branch. The Generate page then
+   calls the same-origin Worker route; it does not connect directly to Colab.
+6. Keep the Colab session running during generation. When it expires, rerun
+   the gateway/tunnel cells and update both Worker values.
+
+The free Quick Tunnel URL and token are temporary. Do not commit the token or
+paste it into frontend code. The Worker returns a clear unavailable response
+when its runtime secrets are absent.
+
+## Current implementation boundary
+
+The Generate page now calls the three-stage hybrid engine. The first successful
+CI build covers the TypeScript type-check and Vite build. The complete live
+Colab → Worker → Imagine → Horde → Imagine run has not yet been performed.
+RAVEN's contracts exist, but a live interpreter is still outstanding. The NSFW
+choice is forwarded to Horde and included in Imagine requests; the pinned
+Imagine server currently ignores that field and has its safety checker disabled,
+so end-to-end SFW enforcement still needs a dedicated local safety stage before
+this control can be represented as fully enforced.
