@@ -79,11 +79,21 @@ internal pipeline coordinates all required stages and returns one result.
 
 ## Visual-quality implementation status
 
-The review rubric and typed observer/assessment contracts are implemented in
-`src/services/raven/quality.ts`, with details in
-`docs/RAVEN_IMAGE_QUALITY.md`. The hybrid engine still validates image format
-and dimensions only. A live vision observer and automatic defect-correction
-loop are not connected yet; do not report visual review as operational.
+The review rubric and typed observer contracts are implemented in
+`src/services/raven/quality.ts`. The Colab runtime notebook loads the local
+Apache-2.0 `Qwen/Qwen3.5-2B` vision-language model after Imagine's generation
+tests and exposes a token-protected `/review` route through the temporary
+gateway. The Cloudflare Worker maps `/api/raven/review` to that route. The
+hybrid engine submits the final validated image and exact original prompt for
+review, then the Generate view displays the returned findings.
+
+The model uses a capped GPU allocation when sufficient free VRAM exists and
+otherwise falls back to CPU. This avoids deliberately taking over Imagine's
+GPU memory, though CPU review may be slow. The actual model load and end-to-end
+review remain unverified until run in a live Colab session. If Raven is
+unavailable, generation still completes and the review is explicitly marked
+`not-assessed`. Raven currently reports defects; it does not automatically
+rewrite prompts or edit images.
 
 ## Integration sequence
 
