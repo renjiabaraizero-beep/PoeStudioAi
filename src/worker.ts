@@ -13,7 +13,12 @@ interface Env {
 export default {
     async fetch(request: Request, env: Env): Promise<Response> {
         const url = new URL(request.url);
-        if (url.pathname.startsWith("/api/imagine/")) {
+        const gatewayPrefix = url.pathname.startsWith("/api/imagine/")
+            ? "/api/imagine"
+            : url.pathname === "/api/raven/review"
+                ? "/api/raven"
+                : null;
+        if (gatewayPrefix) {
             if (request.method !== "GET" && request.method !== "POST") {
                 return new Response("Method not allowed", { status: 405 });
             }
@@ -24,8 +29,9 @@ export default {
                 );
             }
 
-            const route = url.pathname.slice("/api/imagine".length);
-            const target = `${env.IMAGINE_GATEWAY_URL.replace(/\/$/, "")}${route}`;
+            const route = url.pathname.slice(gatewayPrefix.length);
+            const upstreamRoute = gatewayPrefix === "/api/raven" ? "/review" : route;
+            const target = `${env.IMAGINE_GATEWAY_URL.replace(/\/$/, "")}${upstreamRoute}`;
             const headers = new Headers(request.headers);
             headers.delete("host");
             headers.set("Authorization", `Bearer ${env.IMAGINE_GATEWAY_TOKEN}`);
