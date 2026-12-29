@@ -3,6 +3,7 @@ import { onUnmounted, ref } from 'vue';
 import { ElButton, ElInput } from 'element-plus';
 import FormSwitch from '@/components/FormSwitch.vue';
 import { generateHybridImage, type HybridStage } from '@/services/nevermore/hybridEngine';
+import type { RavenImageQualityAssessment } from '@/services/raven/quality';
 
 const prompt = ref('');
 const nsfw = ref(true);
@@ -10,6 +11,7 @@ const generating = ref(false);
 const stageDetail = ref('Ready');
 const errorMessage = ref('');
 const imageUrl = ref<string | null>(null);
+const qualityAssessment = ref<RavenImageQualityAssessment | null>(null);
 let controller: AbortController | null = null;
 
 const stageLabels: Record<HybridStage, string> = {
@@ -18,6 +20,7 @@ const stageLabels: Record<HybridStage, string> = {
     'horde-refinement': 'Stable Horde is refining the image',
     'imagine-finishing': 'Imagine is finishing the image',
     validation: 'Validating the final image',
+    'raven-review': 'Raven is reviewing image quality',
     complete: 'Complete',
 };
 
@@ -31,6 +34,7 @@ async function generate() {
 
     if (imageUrl.value) URL.revokeObjectURL(imageUrl.value);
     imageUrl.value = null;
+    qualityAssessment.value = null;
 
     try {
         const result = await generateHybridImage({
@@ -47,6 +51,7 @@ async function generate() {
             },
         });
         imageUrl.value = URL.createObjectURL(result.image);
+        qualityAssessment.value = result.qualityAssessment;
         stageDetail.value = stageLabels.complete;
     } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') {
@@ -165,6 +170,26 @@ onUnmounted(() => {
                         alt="Generated image"
                     />
                 </div>
+                <section v-if="qualityAssessment" class="quality-review" aria-live="polite">
+                    <div class="quality-review-heading">
+                        <strong>Raven quality review</strong>
+                        <span :class="'quality-status quality-' + qualityAssessment.status">
+                            {{ qualityAssessment.status.replaceAll('-', ' ').toUpperCase() }}
+                        </span>
+                    </div>
+                    <p>{{ qualityAssessment.summary }}</p>
+                    <ul v-if="qualityAssessment.findings.length">
+                        <li v-for="(finding, index) in qualityAssessment.findings" :key="index">
+                            <span class="finding-severity">{{ finding.severity.toUpperCase() }}</span>
+                            <strong>{{ finding.category.replaceAll('-', ' ') }}:</strong>
+                            {{ finding.description }}
+                            <small>{{ Math.round(finding.confidence * 100) }}% confidence</small>
+                        </li>
+                    </ul>
+                    <p v-else-if="qualityAssessment.status === 'reviewed'" class="no-findings">
+                        No clear visual defects were identified. This is an automated review, not a guarantee.
+                    </p>
+                </section>
             </section>
         </section>
     </main>
@@ -391,3 +416,23 @@ onUnmounted(() => {
 @keyframes nevermore-pulse { 50% { opacity: .45; } }
 </style>
 
+
+<style scoped>
+.quality-review {
+    margin-top: 18px;
+    padding: 15px 16px;
+    border: 1px solid rgba(190,177,216,.17);
+    border-radius: 12px;
+    background: rgba(5,5,9,.55);
+}
+.quality-review-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.quality-review-heading strong { color:#e8e3ef; font-size:13px; }
+.quality-status { font-size:9px; font-weight:800; letter-spacing:.1em; color:#c4b5fd; }
+.quality-not-assessed, .quality-needs-human-review { color:#fbbf24; }
+.quality-review > p { color:#a9a3b5; font-size:12px; line-height:1.55; }
+.quality-review ul { margin:12px 0 0; padding:0; list-style:none; }
+.quality-review li { padding:10px 0; border-top:1px solid rgba(190,177,216,.12); color:#d8d2e1; font-size:12px; line-height:1.5; }
+.quality-review li small { display:block; margin-top:4px; color:#918a9d; }
+.finding-severity { margin-right:7px; color:#fca5a5; font-size:9px; font-weight:800; }
+.no-findings { color:#a7f3d0 !important; }
+</style>
