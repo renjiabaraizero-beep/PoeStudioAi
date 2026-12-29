@@ -1,3 +1,4 @@
+import { validateRavenQualityAssessment, type RavenImageQualityAssessment } from "@/services/raven/quality";
 import type { GenerationInputStable, RequestAsync, RequestStatusCheck, RequestStatusStable } from "@/types/stable_horde";
 
 export interface HybridGenerationRequest {
@@ -26,6 +27,7 @@ export type HybridStage =
     | "horde-refinement"
     | "imagine-finishing"
     | "validation"
+    | "raven-review"
     | "complete";
 
 export interface HybridGenerationResult {
@@ -37,6 +39,7 @@ export interface HybridGenerationResult {
     hordeModel: string;
     hordeRequestId: string;
     stages: HybridStage[];
+    qualityAssessment: RavenImageQualityAssessment;
 }
 
 interface ImagineResponse {
@@ -354,7 +357,37 @@ export async function generateHybridImage(
     const finalImage = await readImagineImage(finalImagineResponse, request.width, request.height);
 
     stage("validation", "Validating the final hybrid image");
-    stage("complete", "Imagine synthesis, Horde refinement, and Imagine finishing completed");
+    let qualityAssessment: RavenImageQualityAssessment;
+    stage("raven-review", "Raven is inspecting anatomy, object interaction, prompt adherence, and visual coherence");
+    try {
+        const reviewResponse = await fetch("/api/raven/review", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: request.signal,
+            body: JSON.stringify({
+                originalRequest: request.prompt,
+                imageBase64: await blobToBase64(finalImage),
+                expectedWidth: request.width,
+                expectedHeight: request.height,
+            }),
+        });
+        if (!reviewResponse.ok) {
+            throw new Error("Raven review endpoint returned HTTP " + reviewResponse.status + ".");
+        }
+        const review = await reviewResponse.json() as RavenImageQualityAssessment;
+        qualityAssessment = validateRavenQualityAssessment(review, request.prompt);
+    } catch (error) {
+        if (request.signal?.aborted) throw error;
+        qualityAssessment = {
+            status: "not-assessed",
+            originalRequest: request.prompt,
+            findings: [],
+            scores: { "technical-integrity": 1 },
+            summary: "Visual review unavailable: " + (error instanceof Error ? error.message : String(error)),
+            reviewedAt: Date.now(),
+        };
+    }
+    stage("complete", "Hybrid generation completed; Raven visual review status: " + qualityAssessment.status);
     return {
         image: finalImage,
         mimeType: finalImage.type || "image/png",
@@ -364,5 +397,6 @@ export async function generateHybridImage(
         hordeModel: refined.model,
         hordeRequestId,
         stages,
+        qualityAssessment,
     };
 }
