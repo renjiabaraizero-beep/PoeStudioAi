@@ -10,5 +10,6 @@
       "/api/*"
     ]
   },
-  "main": "src/worker.ts"
+  "main": "src/worker.ts",
+  "previews": {}
 }
