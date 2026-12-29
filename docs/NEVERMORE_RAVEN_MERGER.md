@@ -22,6 +22,16 @@ internal pipeline coordinates all required stages and returns one result.
 - Observe each generation stage using operational metadata.
 - Ask one concise clarification when essential information is missing.
 
+### RAVEN: visual quality review
+
+- Separate technical image validation from visual-quality assessment.
+- Review anatomical accuracy, including hands, fingers, limbs, joints, and proportions.
+- Review object and clothing interaction, including furniture contact, garment boundaries, straps, accessories, and geometry intersections.
+- Review prompt adherence against the exact original request, including omissions, unwanted additions, and scope violations.
+- Review visual coherence, including contours, perspective, pose, and overlaps.
+- Record concrete findings with severity and confidence; request human review when uncertain.
+- Never claim visual assessment is active until a local vision-capable observer is connected and tested.
+
 ### NEVERMORE: one generation program
 
 - Own one job lifecycle from interpretation through final delivery.
@@ -66,6 +76,14 @@ internal pipeline coordinates all required stages and returns one result.
   connected into one end-to-end hybrid job.
 - `src/services/raven/contracts.ts` defines the initial structured
   interpretation contract. It is not a live natural-language interpreter.
+
+## Visual-quality implementation status
+
+The review rubric and typed observer/assessment contracts are implemented in
+`src/services/raven/quality.ts`, with details in
+`docs/RAVEN_IMAGE_QUALITY.md`. The hybrid engine still validates image format
+and dimensions only. A live vision observer and automatic defect-correction
+loop are not connected yet; do not report visual review as operational.
 
 ## Integration sequence
 
