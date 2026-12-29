@@ -36,9 +36,15 @@ separate technical output validation from visual-quality review.
 ## Current implementation boundary
 
 The review rubric and typed assessment/observer contracts are implemented in
-`src/services/raven/quality.ts`. The hybrid engine currently performs
-technical image validation. A live vision-capable Raven observer is not yet
-connected, so NEVERMORE must not claim that visual review or automatic defect
-correction is active. The observer interface is the integration point for a
+`src/services/raven/quality.ts`. The hybrid engine now calls the authenticated
+`/api/raven/review` route after final image validation and displays structured
+findings in the generation view. The Colab notebook loads the local
+`Qwen/Qwen3.5-2B` vision-language model and serves reviews through the same
+protected temporary gateway as Imagine. The model runs on available GPU memory
+with a capped GPU allocation and CPU fallback. The live model load and an
+end-to-end review still require a successful Colab session; when review is
+unavailable, generation remains available and the result is explicitly marked
+`not-assessed`. Raven reports defects but does not automatically alter prompts
+or images. The observer interface is the integration point for a
 free, locally running vision model when one is selected and tested on the
 available Colab runtime.
