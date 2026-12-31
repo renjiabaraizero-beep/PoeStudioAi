@@ -19,6 +19,7 @@ jobs:
       - name: Resolve Raven dependencies without replacing Colab Torch
         run: |
           python - <<'PY'
+          import importlib.metadata as metadata
           import pathlib
           import shutil
           import site
@@ -27,15 +28,20 @@ jobs:
           import tempfile
           import venv
 
-          # Simulate Colab's preinstalled CUDA Torch distribution in the
-          # system-site-packages inherited by Raven's isolated venv.
-          site_packages = pathlib.Path(site.getsitepackages()[0])
-          fake_torch = site_packages / "torch-2.14.1+cu130.dist-info"
-          fake_torch.mkdir()
-          (fake_torch / "METADATA").write_text(
-              "Metadata-Version: 2.1\\nName: torch\\nVersion: 2.14.1+cu130\\nRequires-Python: >=3.9\\n",
-              encoding="utf-8",
-          )
+          # Simulate Colab's preinstalled CUDA Torch distribution only when
+          # the hosted runner does not already provide a suitable Torch.
+          fake_torch = None
+          try:
+              installed_torch = metadata.version("torch")
+              print("Runner already has Torch:", installed_torch)
+          except metadata.PackageNotFoundError:
+              site_packages = pathlib.Path(site.getsitepackages()[0])
+              fake_torch = site_packages / "torch-2.14.1+cu130.dist-info"
+              fake_torch.mkdir()
+              (fake_torch / "METADATA").write_text(
+                  "Metadata-Version: 2.1\\nName: torch\\nVersion: 2.14.1+cu130\\nRequires-Python: >=3.9\\n",
+                  encoding="utf-8",
+              )
           temp_root = pathlib.Path(tempfile.mkdtemp(prefix="raven-venv-check-"))
           try:
               venv_dir = temp_root / "raven-venv"
@@ -63,7 +69,8 @@ jobs:
                   raise RuntimeError("Raven dependency resolution would install a second Torch/CUDA stack.")
               print("PASS: Raven dependencies resolve in an isolated venv without replacing system CUDA Torch.")
           finally:
-              shutil.rmtree(fake_torch, ignore_errors=True)
+              if fake_torch is not None:
+                  shutil.rmtree(fake_torch, ignore_errors=True)
               shutil.rmtree(temp_root, ignore_errors=True)
           PY
       - name: Validate Colab notebook JSON and every Python cell
