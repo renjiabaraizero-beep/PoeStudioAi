@@ -16,6 +16,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - name: Resolve Raven dependencies without installing them
+        run: |
+          python -m pip install --dry-run --upgrade --only-binary=tokenizers \
+            "transformers==5.27.1" accelerate huggingface_hub tokenizers safetensors hf-xet
       - name: Validate Colab notebook JSON and every Python cell
         run: |
           python - <<'PY'
