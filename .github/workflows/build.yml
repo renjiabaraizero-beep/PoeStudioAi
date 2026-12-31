@@ -12,6 +12,48 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Set up Python for notebook validation
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Validate Colab notebook JSON and every Python cell
+        run: |
+          python - <<'PY'
+          import ast
+          import json
+          from pathlib import Path
+
+          notebook_path = Path("experiments/colab_nevermore_hybrid_runtime.ipynb")
+          notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+          assert notebook.get("nbformat") == 4, "Expected a Jupyter notebook v4 document"
+          code_cells = 0
+          embedded_sources = 0
+
+          for index, cell in enumerate(notebook.get("cells", [])):
+              if cell.get("cell_type") != "code":
+                  continue
+              source = cell.get("source", "")
+              source = "".join(source) if isinstance(source, list) else source
+              compile(source, f"{notebook_path}:cell-{index}", "exec")
+              tree = ast.parse(source, filename=f"{notebook_path}:cell-{index}")
+              code_cells += 1
+
+              for node in ast.walk(tree):
+                  if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                      value = node.value
+                      targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                      names = {
+                          target.id for target in targets
+                          if isinstance(target, ast.Name)
+                      }
+                      if names.intersection({"worker_source", "preflight_code"}) and isinstance(value, ast.Constant) and isinstance(value.value, str):
+                          compile(value.value, f"{notebook_path}:cell-{index}:{next(iter(names))}", "exec")
+                          embedded_sources += 1
+
+          assert code_cells > 0, "No Python code cells found"
+          assert embedded_sources >= 2, "Expected Raven worker and subprocess preflight source strings"
+          print(f"PASS: notebook JSON, {code_cells} Python cells, and {embedded_sources} embedded Python sources compile.")
+          PY
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
