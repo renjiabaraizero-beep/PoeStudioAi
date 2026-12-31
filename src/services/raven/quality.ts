@@ -97,17 +97,20 @@ export function validateRavenQualityAssessment(
     if (!["reviewed", "needs-human-review", "not-assessed"].includes(value.status)) {
         throw new Error("RAVEN returned an invalid quality-review status.");
     }
-    if (!Array.isArray(value.findings) || typeof value.summary !== "string") {
+    if (!Array.isArray(value.findings) || typeof value.summary !== "string" ||
+        !value.scores || typeof value.scores !== "object" || Array.isArray(value.scores) ||
+        !Number.isFinite(value.reviewedAt)) {
         throw new Error("RAVEN returned an invalid quality-review report.");
     }
     for (const finding of value.findings) {
-        if (!RAVEN_IMAGE_QUALITY_RUBRIC.some(item => item.id === finding.category)) {
+        if (!finding || typeof finding !== "object" ||
+            !RAVEN_IMAGE_QUALITY_RUBRIC.some(item => item.id === finding.category)) {
             throw new Error("RAVEN returned an unknown quality category.");
         }
         if (!["critical", "major", "minor", "uncertain"].includes(finding.severity)) {
             throw new Error("RAVEN returned an invalid finding severity.");
         }
-        if (!finding.description.trim() || !Number.isFinite(finding.confidence) ||
+        if (typeof finding.description !== "string" || !finding.description.trim() || !Number.isFinite(finding.confidence) ||
             finding.confidence < 0 || finding.confidence > 1) {
             throw new Error("RAVEN returned an invalid quality finding.");
         }
