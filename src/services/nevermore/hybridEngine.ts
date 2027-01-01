@@ -152,7 +152,7 @@ async function submitHordeRefinement(
 ): Promise<string> {
     const baseUrl = (request.hordeBaseUrl || DEFAULT_HORDE_URL).replace(/\/$/, "");
     const payload: GenerationInputStable = {
-        prompt: interpretation.imagePrompt,
+        prompt: request.prompt,
         nsfw: request.nsfw,
         censor_nsfw: !request.nsfw,
         source_image: sourceImage,
