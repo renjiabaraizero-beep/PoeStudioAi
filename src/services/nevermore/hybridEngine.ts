@@ -309,7 +309,12 @@ export async function generateHybridImage(
         throw new Error("Raven identified this as an image follow-up, but the previous image is unavailable in this session. Start a new prompt with the full request.");
     }
 
-    stage("imagine-synthesis", "Creating the initial image with Imagine");
+    stage(
+        "imagine-synthesis",
+        interpretation.isFollowUp
+            ? "Applying your follow-up edit to the previous image with Imagine"
+            : "Creating the initial image with Imagine"
+    );
     const imagineUrl = `${request.imagineBaseUrl.replace(/\/$/, "")}/generate`;
     const imagineResponse = await fetch(imagineUrl, {
         method: "POST",
