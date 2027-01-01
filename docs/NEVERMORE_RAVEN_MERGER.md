@@ -74,8 +74,12 @@ internal pipeline coordinates all required stages and returns one result.
   768x768 output and a separate NSFW test.
 - The current web application and Colab Imagine runtime have not yet been
   connected into one end-to-end hybrid job.
-- `src/services/raven/contracts.ts` defines the initial structured
-  interpretation contract. It is not a live natural-language interpreter.
+- `src/services/raven/contracts.ts` defines a strict structured interpretation
+  contract. The Colab Qwen worker now exposes `/interpret`, the authenticated
+  gateway and Cloudflare Worker route it at `/api/raven/interpret`, and the
+  hybrid engine validates the result before starting Imagine. The interpreter
+  must preserve the exact original prompt and only return source-quoted
+  constraints. Static checks passed; live inference remains untested.
 
 ## Visual-quality implementation status
 
@@ -105,7 +109,8 @@ rewrite prompts or edit images.
 3. Implement the shared job pipeline and supported image hand-off between
    Imagine and Horde.
 4. Connect RAVEN interpretation before planning and observation across all
-   stages.
+   stages. The pre-generation interpretation endpoint is now wired; verify it
+   with live prompt-fidelity and clarification tests.
 5. Add explicit free-capacity checks, cancellation, timeout handling, image
    validation, and truthful partial-failure reporting.
 6. Test prompt fidelity, scoped edits, exclusions, follow-up corrections,
