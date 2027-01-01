@@ -19,6 +19,7 @@ export interface HybridGenerationRequest {
     hordeModel?: string;
     hordeDenoisingStrength: number;
     conversation?: RavenConversationTurn[];
+    previousImage?: Blob;
     signal?: AbortSignal;
     onStage?: (stage: HybridStage, detail?: string) => void;
 }
@@ -304,6 +305,9 @@ export async function generateHybridImage(
     if (interpretation.needsClarification) {
         throw new Error(interpretation.clarificationQuestion || "Raven needs clarification before generation.");
     }
+    if (interpretation.isFollowUp && !request.previousImage) {
+        throw new Error("Raven identified this as an image follow-up, but the previous image is unavailable in this session. Start a new prompt with the full request.");
+    }
 
     stage("imagine-synthesis", "Creating the initial image with Imagine");
     const imagineUrl = `${request.imagineBaseUrl.replace(/\/$/, "")}/generate`;
@@ -321,6 +325,9 @@ export async function generateHybridImage(
             guidance: request.imagineGuidance ?? 1.5,
             sampler: request.imagineSampler ?? "lcm",
             seed: request.imagineSeed || String(Math.floor(Math.random() * 0x7fffffff)),
+            ...(interpretation.isFollowUp && request.previousImage
+                ? { img: await blobToBase64(request.previousImage), strength: 0.35 }
+                : {}),
             stream: null,
             nsfw: request.nsfw,
         }),
