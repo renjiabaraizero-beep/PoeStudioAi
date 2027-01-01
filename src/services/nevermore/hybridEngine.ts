@@ -1,4 +1,5 @@
 import { validateRavenQualityAssessment, type RavenImageQualityAssessment } from "@/services/raven/quality";
+import { validateRavenInterpretation, type RavenConversationTurn, type RavenInterpretation } from "@/services/raven/contracts";
 import type { GenerationInputStable, RequestAsync, RequestStatusCheck, RequestStatusStable } from "@/types/stable_horde";
 
 export interface HybridGenerationRequest {
@@ -17,11 +18,13 @@ export interface HybridGenerationRequest {
     imagineSeed?: string;
     hordeModel?: string;
     hordeDenoisingStrength: number;
+    conversation?: RavenConversationTurn[];
     signal?: AbortSignal;
     onStage?: (stage: HybridStage, detail?: string) => void;
 }
 
 export type HybridStage =
+    | "raven-understanding"
     | "imagine-synthesis"
     | "image-handoff"
     | "horde-refinement"
@@ -40,6 +43,7 @@ export interface HybridGenerationResult {
     hordeRequestId: string;
     stages: HybridStage[];
     qualityAssessment: RavenImageQualityAssessment;
+    interpretation: RavenInterpretation;
 }
 
 interface ImagineResponse {
@@ -148,7 +152,7 @@ async function submitHordeRefinement(
 ): Promise<string> {
     const baseUrl = (request.hordeBaseUrl || DEFAULT_HORDE_URL).replace(/\/$/, "");
     const payload: GenerationInputStable = {
-        prompt: request.prompt,
+        prompt: interpretation.imagePrompt,
         nsfw: request.nsfw,
         censor_nsfw: !request.nsfw,
         source_image: sourceImage,
@@ -281,6 +285,26 @@ export async function generateHybridImage(
     };
 
     abortIfRequested(request.signal);
+    stage("raven-understanding", "Raven is identifying the requested operation, scope, exclusions, and preservation rules");
+    const interpretationResponse = await fetch("/api/raven/interpret", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: request.signal,
+        body: JSON.stringify({
+            originalRequest: request.prompt,
+            nsfw: request.nsfw,
+            conversation: request.conversation || [],
+        }),
+    });
+    if (!interpretationResponse.ok) {
+        throw new Error("Raven request understanding failed (HTTP " + interpretationResponse.status + "). Generation was stopped before Imagine.");
+    }
+    const interpretationPayload = await interpretationResponse.json() as RavenInterpretation;
+    const interpretation = validateRavenInterpretation(interpretationPayload, request.prompt, request.nsfw);
+    if (interpretation.needsClarification) {
+        throw new Error(interpretation.clarificationQuestion || "Raven needs clarification before generation.");
+    }
+
     stage("imagine-synthesis", "Creating the initial image with Imagine");
     const imagineUrl = `${request.imagineBaseUrl.replace(/\/$/, "")}/generate`;
     const imagineResponse = await fetch(imagineUrl, {
@@ -398,5 +422,6 @@ export async function generateHybridImage(
         hordeRequestId,
         stages,
         qualityAssessment,
+        interpretation,
     };
 }
