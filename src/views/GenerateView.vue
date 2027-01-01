@@ -14,6 +14,7 @@ const errorMessage = ref('');
 const imageUrl = ref<string | null>(null);
 const qualityAssessment = ref<RavenImageQualityAssessment | null>(null);
 const conversation = ref<RavenConversationTurn[]>([]);
+const lastGeneratedImage = ref<Blob | null>(null);
 let controller: AbortController | null = null;
 
 const stageLabels: Record<HybridStage, string> = {
@@ -45,6 +46,7 @@ async function generate() {
             prompt: requestPrompt,
             nsfw: nsfw.value,
             conversation: conversation.value,
+            previousImage: lastGeneratedImage.value || undefined,
             width: 768,
             height: 768,
             imagineModel: 'DreamShaper8_LCM',
@@ -56,6 +58,7 @@ async function generate() {
             },
         });
         imageUrl.value = URL.createObjectURL(result.image);
+        lastGeneratedImage.value = result.image;
         qualityAssessment.value = result.qualityAssessment;
         conversation.value = [
             ...conversation.value,
