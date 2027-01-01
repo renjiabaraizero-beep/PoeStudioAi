@@ -62,7 +62,7 @@ async function generate() {
         qualityAssessment.value = result.qualityAssessment;
         conversation.value = [
             ...conversation.value,
-            { role: 'user', content: requestPrompt, createdAt: Date.now() },
+            { role: 'user' as const, content: requestPrompt, createdAt: Date.now() },
         ].slice(-12);
         stageDetail.value = stageLabels.complete;
     } catch (error) {
