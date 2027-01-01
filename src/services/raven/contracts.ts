@@ -21,6 +21,7 @@ export interface RavenInterpretation {
     constraints: RavenConstraint[];
     preserveUnspecifiedDetails: boolean;
     needsClarification: boolean;
+    isFollowUp: boolean;
     clarificationQuestion?: string;
     nsfw: boolean;
     confidence: number;
@@ -75,6 +76,7 @@ export function validateRavenInterpretation(
     }
     if (value.preserveUnspecifiedDetails !== true) throw new Error("RAVEN must preserve all unspecified details.");
     if (typeof value.needsClarification !== "boolean") throw new Error("RAVEN omitted the clarification state.");
+    if (typeof value.isFollowUp !== "boolean") throw new Error("RAVEN omitted the follow-up classification.");
     if (value.needsClarification && !value.clarificationQuestion?.trim()) {
         throw new Error("RAVEN requested clarification without a question.");
     }
