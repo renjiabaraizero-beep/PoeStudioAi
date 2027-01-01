@@ -37,8 +37,6 @@ async function generate() {
     stageDetail.value = 'Starting the unified generator';
     controller = new AbortController();
 
-    if (imageUrl.value) URL.revokeObjectURL(imageUrl.value);
-    imageUrl.value = null;
     qualityAssessment.value = null;
 
     try {
@@ -57,6 +55,7 @@ async function generate() {
                 stageDetail.value = detail || stageLabels[stage];
             },
         });
+        if (imageUrl.value) URL.revokeObjectURL(imageUrl.value);
         imageUrl.value = URL.createObjectURL(result.image);
         lastGeneratedImage.value = result.image;
         qualityAssessment.value = result.qualityAssessment;
