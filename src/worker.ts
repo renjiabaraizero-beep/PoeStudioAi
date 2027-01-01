@@ -15,7 +15,7 @@ export default {
         const url = new URL(request.url);
         const gatewayPrefix = url.pathname.startsWith("/api/imagine/")
             ? "/api/imagine"
-            : url.pathname === "/api/raven/review"
+            : url.pathname === "/api/raven/review" || url.pathname === "/api/raven/interpret"
                 ? "/api/raven"
                 : null;
         if (gatewayPrefix) {
@@ -30,7 +30,9 @@ export default {
             }
 
             const route = url.pathname.slice(gatewayPrefix.length);
-            const upstreamRoute = gatewayPrefix === "/api/raven" ? "/review" : route;
+            const upstreamRoute = gatewayPrefix === "/api/raven"
+                ? (route === "/interpret" ? "/interpret" : "/review")
+                : route;
             const target = `${env.IMAGINE_GATEWAY_URL.replace(/\/$/, "")}${upstreamRoute}`;
             const headers = new Headers(request.headers);
             headers.delete("host");
