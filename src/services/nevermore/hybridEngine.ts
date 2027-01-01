@@ -313,7 +313,7 @@ export async function generateHybridImage(
         signal: request.signal,
         body: JSON.stringify({
             model: request.imagineModel,
-            prompt: request.prompt,
+            prompt: interpretation.imagePrompt,
             neg: request.negativePrompt || "",
             width: request.width,
             height: request.height,
@@ -364,7 +364,7 @@ export async function generateHybridImage(
         signal: request.signal,
         body: JSON.stringify({
             model: request.imagineModel,
-            prompt: request.prompt,
+            prompt: interpretation.imagePrompt,
             neg: request.negativePrompt || "",
             width: request.width,
             height: request.height,
