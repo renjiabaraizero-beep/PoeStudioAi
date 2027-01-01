@@ -15,6 +15,7 @@ const qualityAssessment = ref<RavenImageQualityAssessment | null>(null);
 let controller: AbortController | null = null;
 
 const stageLabels: Record<HybridStage, string> = {
+    'raven-understanding': 'Raven is understanding your request',
     'imagine-synthesis': 'Imagine is creating the image',
     'image-handoff': 'Preparing the image for refinement',
     'horde-refinement': 'Stable Horde is refining the image',
