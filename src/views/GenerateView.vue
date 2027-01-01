@@ -4,6 +4,7 @@ import { ElButton, ElInput } from 'element-plus';
 import FormSwitch from '@/components/FormSwitch.vue';
 import { generateHybridImage, type HybridStage } from '@/services/nevermore/hybridEngine';
 import type { RavenImageQualityAssessment } from '@/services/raven/quality';
+import type { RavenConversationTurn } from '@/services/raven/contracts';
 
 const prompt = ref('');
 const nsfw = ref(true);
@@ -12,6 +13,7 @@ const stageDetail = ref('Ready');
 const errorMessage = ref('');
 const imageUrl = ref<string | null>(null);
 const qualityAssessment = ref<RavenImageQualityAssessment | null>(null);
+const conversation = ref<RavenConversationTurn[]>([]);
 let controller: AbortController | null = null;
 
 const stageLabels: Record<HybridStage, string> = {
@@ -28,6 +30,7 @@ const stageLabels: Record<HybridStage, string> = {
 async function generate() {
     if (generating.value || !prompt.value.trim()) return;
 
+    const requestPrompt = prompt.value;
     generating.value = true;
     errorMessage.value = '';
     stageDetail.value = 'Starting the unified generator';
@@ -39,8 +42,9 @@ async function generate() {
 
     try {
         const result = await generateHybridImage({
-            prompt: prompt.value,
+            prompt: requestPrompt,
             nsfw: nsfw.value,
+            conversation: conversation.value,
             width: 768,
             height: 768,
             imagineModel: 'DreamShaper8_LCM',
@@ -53,6 +57,10 @@ async function generate() {
         });
         imageUrl.value = URL.createObjectURL(result.image);
         qualityAssessment.value = result.qualityAssessment;
+        conversation.value = [
+            ...conversation.value,
+            { role: 'user', content: requestPrompt, createdAt: Date.now() },
+        ].slice(-12);
         stageDetail.value = stageLabels.complete;
     } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') {
