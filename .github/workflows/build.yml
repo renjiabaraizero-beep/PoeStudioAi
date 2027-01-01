@@ -120,5 +120,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Type-check and build
         run: npm run build
+      - name: Run Raven contract tests
+        run: npm test
       - name: Validate Cloudflare Worker bundle
         run: npx --yes wrangler deploy --dry-run
