@@ -1,29 +1,90 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { ElButton, ElCard, ElInput } from 'element-plus';
-import { useGeneratorStore } from '@/stores/generator';
-import { useUIStore } from '@/stores/ui';
-import { useVideoStore } from '@/stores/video';
+import { onUnmounted, ref } from 'vue';
+import { ElButton, ElInput } from 'element-plus';
 import FormSwitch from '@/components/FormSwitch.vue';
-import ImageProgress from '@/components/ImageProgress.vue';
-import GeneratedCarousel from '@/components/GeneratedCarousel.vue';
-import { useEllipsis } from '@/utils/useEllipsis';
-import { formatSeconds } from '@/utils/format';
+import { generateHybridImage, type HybridStage } from '@/services/nevermore/hybridEngine';
+import type { RavenImageQualityAssessment } from '@/services/raven/quality';
+import type { RavenConversationTurn } from '@/services/raven/contracts';
 
-const store = useGeneratorStore();
-const uiStore = useUIStore();
-const videoStore = useVideoStore();
-const { ellipsis } = useEllipsis();
+const prompt = ref('');
+const nsfw = ref(true);
+const generating = ref(false);
+const stageDetail = ref('Ready');
+const errorMessage = ref('');
+const imageUrl = ref<string | null>(null);
+const qualityAssessment = ref<RavenImageQualityAssessment | null>(null);
+const conversation = ref<RavenConversationTurn[]>([]);
+const lastGeneratedImage = ref<Blob | null>(null);
+let controller: AbortController | null = null;
 
-const pendingRequests = computed(() => store.queue.filter(el => el.jobId === '' || !el.waitData));
+const stageLabels: Record<HybridStage, string> = {
+    'raven-understanding': 'Raven is understanding your request',
+    'imagine-synthesis': 'Imagine is creating the image',
+    'image-handoff': 'Preparing the image for refinement',
+    'horde-refinement': 'Stable Horde is refining the image',
+    'imagine-finishing': 'Imagine is finishing the image',
+    validation: 'Validating the final image',
+    'raven-review': 'Raven is reviewing image quality',
+    complete: 'Complete',
+};
 
-function formatEST(seconds: number) {
-    return "EST: " + formatSeconds(seconds, true, { days: true, hours: true, minutes: true, seconds: true });
+async function generate() {
+    if (generating.value || !prompt.value.trim()) return;
+
+    const requestPrompt = prompt.value;
+    generating.value = true;
+    errorMessage.value = '';
+    stageDetail.value = 'Starting the unified generator';
+    controller = new AbortController();
+
+    qualityAssessment.value = null;
+
+    try {
+        const result = await generateHybridImage({
+            prompt: requestPrompt,
+            nsfw: nsfw.value,
+            conversation: conversation.value,
+            previousImage: lastGeneratedImage.value || undefined,
+            width: 768,
+            height: 768,
+            imagineModel: 'DreamShaper8_LCM',
+            imagineBaseUrl: '/api/imagine',
+            hordeDenoisingStrength: 0.18,
+            signal: controller.signal,
+            onStage: (stage, detail) => {
+                stageDetail.value = detail || stageLabels[stage];
+            },
+        });
+        if (imageUrl.value) URL.revokeObjectURL(imageUrl.value);
+        imageUrl.value = URL.createObjectURL(result.image);
+        lastGeneratedImage.value = result.image;
+        qualityAssessment.value = result.qualityAssessment;
+        conversation.value = [
+            ...conversation.value,
+            { role: 'user' as const, content: requestPrompt, createdAt: Date.now() },
+        ].slice(-12);
+        stageDetail.value = stageLabels.complete;
+    } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+            stageDetail.value = 'Generation cancelled';
+        } else {
+            errorMessage.value = error instanceof Error ? error.message : String(error);
+            stageDetail.value = 'Generation failed';
+        }
+    } finally {
+        generating.value = false;
+        controller = null;
+    }
 }
 
-function generate() {
-    store.generateImage('Text2Img');
+function cancelGeneration() {
+    controller?.abort();
 }
+
+onUnmounted(() => {
+    controller?.abort();
+    if (imageUrl.value) URL.revokeObjectURL(imageUrl.value);
+});
 </script>
 
 <template>
@@ -32,13 +93,13 @@ function generate() {
             <div>
                 <div class="eyebrow">NEVERMORE IMAGE STUDIO</div>
                 <h1>Create</h1>
-                <p>Write your prompt. Set your content preference. Generate.</p>
+                <p>One prompt. One unified generation engine.</p>
             </div>
-            <div class="bridge-indicator" aria-label="Raven bridge is not connected">
-                <span class="bridge-orb"></span>
+            <div class="bridge-indicator" :aria-label="generating ? 'Hybrid generation in progress' : 'Unified hybrid engine'">
+                <span class="bridge-orb" :class="{ active: generating }"></span>
                 <div>
-                    <strong>NEVERMORE <span class="bridge-link">↔</span> RAVEN</strong>
-                    <small>Bridge connection not configured</small>
+                    <strong>NEVERMORE ENGINE</strong>
+                    <small>Imagine + Stable Horde unified engine</small>
                 </div>
             </div>
         </header>
@@ -52,7 +113,7 @@ function generate() {
                 </div>
 
                 <el-input
-                    v-model="store.prompt"
+                    v-model="prompt"
                     class="nevermore-prompt"
                     type="textarea"
                     :autosize="{ minRows: 7, maxRows: 16 }"
@@ -69,30 +130,28 @@ function generate() {
                     <form-switch
                         label="Allow NSFW"
                         prop="nsfw"
-                        v-model="store.nsfw"
-                        info="When enabled, NEVERMORE may return images flagged as NSFW."
+                        v-model="nsfw"
+                        info="Passes your content preference through the generation pipeline."
                     />
                 </div>
 
                 <div class="action-row">
                     <el-button
-                        v-if="!store.generating"
+                        v-if="!generating"
                         type="primary"
                         class="create-button"
-                        :disabled="!store.prompt.trim()"
+                        :disabled="!prompt.trim()"
                         @click="generate"
                     >Generate</el-button>
                     <el-button
                         v-else
                         type="danger"
                         class="create-button"
-                        :disabled="store.cancelled"
-                        @click="() => {
-                            store.cancelled = true;
-                            videoStore.cancelGeneration();
-                        }"
+                        @click="cancelGeneration"
                     >Cancel generation</el-button>
                 </div>
+                <p v-if="generating" class="generation-status">{{ stageDetail }}</p>
+                <p v-else-if="errorMessage" class="generation-error" role="alert">{{ errorMessage }}</p>
             </div>
 
             <section class="output-panel">
@@ -101,54 +160,47 @@ function generate() {
                         <span class="panel-kicker">03 / OUTPUT</span>
                         <h2>Your creation</h2>
                     </div>
-                    <span class="output-state">{{ store.generating ? 'GENERATING' : store.outputs.length ? 'COMPLETE' : 'READY' }}</span>
+                    <span class="output-state">{{ generating ? 'GENERATING' : imageUrl ? 'COMPLETE' : 'READY' }}</span>
                 </div>
 
-                <el-card
-                    class="generated-image"
-                    v-loading="store.generating && !store.generatingVideo && uiStore.progress === 0 ? {
-                        text: `Waiting for request(s) to upload${ellipsis}`,
-                        background: 'rgba(0, 0, 0, 0.65)'
-                    } : false"
-                >
-                    <div v-if="!store.generating && store.outputs.length === 0" class="empty-output">
+                <div class="generated-image">
+                    <div v-if="!imageUrl && !generating" class="empty-output">
                         <div class="empty-mark">N</div>
                         <strong>Your image will appear here</strong>
                         <span>Ready when you are.</span>
                     </div>
-
-                    <image-progress
-                        :est="videoStore.generationData.est === Infinity ? `Loading${ellipsis}` : formatEST(videoStore.generationData.est)"
-                        :progress="videoStore.generationData.ratio * 100"
-                        :total="store.queue.reduce((prev, curr) => prev + (curr.params?.n ?? 0), 0)"
-                        :gathered="store.gatheredImages"
-                        @show-generated="uiStore.showGeneratedImages = true"
-                        v-if="!uiStore.showGeneratedImages && store.generatingVideo"
-                    >
-                        <template #status>
-                            <div class="progress-title">Video status</div>
-                            <div v-if="videoStore.generationData.ratio">
-                                Completed: {{ Math.floor(videoStore.generationData.ratio * 100) }}% ·
-                                Processed: {{ videoStore.generationData.time }}s / {{ videoStore.generationData.duration }}s
-                            </div>
-                            <div v-else>Pending video generation{{ ellipsis }}</div>
-                        </template>
-                    </image-progress>
-
-                    <image-progress
-                        :est="formatEST(Math.round((store.queueStatus?.wait_time as number) * (pendingRequests.length + 1)))"
-                        :progress="uiStore.progress"
-                        :failed="store.queue.filter(el => el.failed).reduce((prev, curr) => prev + (curr.params?.n ?? 0), 0)"
-                        :total="store.queue.reduce((prev, curr) => prev + (curr.params?.n ?? 0), 0)"
-                        :gathered="store.gatheredImages"
-                        :pending-requests="pendingRequests"
-                        :queue-status="store.queueStatus"
-                        @show-generated="uiStore.showGeneratedImages = true"
-                        v-if="!uiStore.showGeneratedImages && uiStore.progress"
+                    <div v-else-if="generating" class="empty-output">
+                        <div class="generation-spinner"></div>
+                        <strong>{{ stageDetail }}</strong>
+                        <span>Imagine and Stable Horde are working on one image.</span>
+                    </div>
+                    <img
+                        v-else-if="imageUrl"
+                        class="hybrid-result-image"
+                        :src="imageUrl"
+                        alt="Generated image"
                     />
-
-                    <generated-carousel v-if="uiStore.showGeneratedImages && store.outputs.length !== 0" />
-                </el-card>
+                </div>
+                <section v-if="qualityAssessment" class="quality-review" aria-live="polite">
+                    <div class="quality-review-heading">
+                        <strong>Raven quality review</strong>
+                        <span :class="'quality-status quality-' + qualityAssessment.status">
+                            {{ qualityAssessment.status.replaceAll('-', ' ').toUpperCase() }}
+                        </span>
+                    </div>
+                    <p>{{ qualityAssessment.summary }}</p>
+                    <ul v-if="qualityAssessment.findings.length">
+                        <li v-for="(finding, index) in qualityAssessment.findings" :key="index">
+                            <span class="finding-severity">{{ finding.severity.toUpperCase() }}</span>
+                            <strong>{{ finding.category.replaceAll('-', ' ') }}:</strong>
+                            {{ finding.description }}
+                            <small>{{ Math.round(finding.confidence * 100) }}% confidence</small>
+                        </li>
+                    </ul>
+                    <p v-else-if="qualityAssessment.status === 'reviewed'" class="no-findings">
+                        No clear visual defects were identified. This is an automated review, not a guarantee.
+                    </p>
+                </section>
             </section>
         </section>
     </main>
@@ -339,4 +391,59 @@ function generate() {
     .creation-panel, .output-panel { padding: 17px; }
     .generated-image { min-height: 340px; }
 }
+.bridge-orb.active {
+    background: #c4b5fd;
+    box-shadow: 0 0 16px rgba(196,181,253,.8);
+    animation: nevermore-pulse 1.4s ease-in-out infinite;
+}
+.generation-status {
+    margin: 14px 0 0;
+    color: #c4b5fd;
+    font-size: 12px;
+}
+.generation-error {
+    margin: 14px 0 0;
+    color: #fca5a5;
+    font-size: 12px;
+    line-height: 1.5;
+}
+.hybrid-result-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: 760px;
+    object-fit: contain;
+}
+.generation-spinner {
+    width: 38px;
+    height: 38px;
+    margin-bottom: 8px;
+    border: 3px solid rgba(196,181,253,.18);
+    border-top-color: #c4b5fd;
+    border-radius: 50%;
+    animation: nevermore-spin .85s linear infinite;
+}
+@keyframes nevermore-spin { to { transform: rotate(360deg); } }
+@keyframes nevermore-pulse { 50% { opacity: .45; } }
+</style>
+
+
+<style scoped>
+.quality-review {
+    margin-top: 18px;
+    padding: 15px 16px;
+    border: 1px solid rgba(190,177,216,.17);
+    border-radius: 12px;
+    background: rgba(5,5,9,.55);
+}
+.quality-review-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.quality-review-heading strong { color:#e8e3ef; font-size:13px; }
+.quality-status { font-size:9px; font-weight:800; letter-spacing:.1em; color:#c4b5fd; }
+.quality-not-assessed, .quality-needs-human-review { color:#fbbf24; }
+.quality-review > p { color:#a9a3b5; font-size:12px; line-height:1.55; }
+.quality-review ul { margin:12px 0 0; padding:0; list-style:none; }
+.quality-review li { padding:10px 0; border-top:1px solid rgba(190,177,216,.12); color:#d8d2e1; font-size:12px; line-height:1.5; }
+.quality-review li small { display:block; margin-top:4px; color:#918a9d; }
+.finding-severity { margin-right:7px; color:#fca5a5; font-size:9px; font-weight:800; }
+.no-findings { color:#a7f3d0 !important; }
 </style>
