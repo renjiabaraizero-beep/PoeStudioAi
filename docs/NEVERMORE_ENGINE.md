@@ -80,8 +80,12 @@ one result.
   That store's generation lifecycle still submits and polls Stable Horde jobs.
 - Therefore the Imagine GPU proof and the current web application's Horde
   generation path are not yet one integrated runtime.
-- The RAVEN contracts exist, but a live interpreter and generation-pipeline
-  integration are not yet connected.
+- RAVEN now has a pre-generation interpreter endpoint in the Colab worker and
+  a same-origin Worker route. It extracts intent, scope, and source-quoted
+  constraints while requiring `imagePrompt` to remain byte-for-byte identical
+  to the original request. The engine validates this result before Imagine.
+  Static CI validation has passed for the notebook and embedded worker source;
+  live model inference and end-to-end runtime behavior remain pending.
 - No end-to-end hybrid generation test has been run from this branch.
 
 ## Build sequence
@@ -127,7 +131,7 @@ when its runtime secrets are absent.
 The Generate page now calls the three-stage hybrid engine. The first successful
 CI build covers the TypeScript type-check and Vite build. The complete live
 Colab → Worker → Imagine → Horde → Imagine run has not yet been performed.
-RAVEN's contracts exist, but a live interpreter is still outstanding. The NSFW
+RAVEN's pre-generation interpreter is now wired into the engine. Runtime inference and end-to-end prompt-fidelity tests remain outstanding. The NSFW
 choice is forwarded to Horde and included in Imagine requests; the pinned
 Imagine server currently ignores that field and has its safety checker disabled,
 so end-to-end SFW enforcement still needs a dedicated local safety stage before
